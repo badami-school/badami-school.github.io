@@ -8,6 +8,15 @@ window.SchoolDay = function ({ el, box, heading, button, labelled, choices, buil
 	};
 	const activeChildren = () => getData().list('students', '&status=eq.active&order=class_name,full_name&limit=1000');
 
+	// Alerts the phones of one family, or of a class, and answers with a line that tells staff what happened.
+	// What was written is already saved, so a failed alert is not an error.
+	async function alertParents(target) {
+		let sent;
+		try { ({ sent } = await getData().alertParents(target)); } catch { return 'The alert did not go out, so call when it is urgent.'; }
+		if (!sent) return 'No phone got an alert, because these parents have not turned alerts on. Call when it is urgent.';
+		return `Alert sent to ${sent} ${sent === 1 ? 'phone' : 'phones'}.`;
+	}
+
 	// ---- Daily updates ----
 
 	async function updates() {
@@ -21,6 +30,11 @@ window.SchoolDay = function ({ el, box, heading, button, labelled, choices, buil
 		const body = el('textarea', { name: 'body', rows: '4', maxlength: '2000', required: '' });
 		const file = el('input', { type: 'file', accept: 'image/*' });
 		const warning = el('p', { class: 'hint' });
+		const alert = el('input', { type: 'checkbox', name: 'alert', checked: true });
+		const idea = choices([['', 'Write my own'], ...SchoolActivities.map(({ title }, index) => [String(index), title])], '', { name: 'idea' });
+		const ideas = el('div', { hidden: true }, labelled('Two-minute activity', idea), el('br'));
+		idea.addEventListener('change', () => { body.value = SchoolActivities[idea.value]?.text || ''; });
+		kind.addEventListener('change', () => { ideas.hidden = kind.value !== 'homework'; });
 		const submit = el('button', { type: 'submit', class: 'button primary small' }, 'Share With Parents');
 
 		function showChildren() {
@@ -43,8 +57,9 @@ window.SchoolDay = function ({ el, box, heading, button, labelled, choices, buil
 				}, 'button alt small'))) : [el('p', {}, 'Nothing yet.')])));
 		}
 
-		const form = el('form', {}, el('div', { class: 'controls' }, labelled('Class', group), labelled('For', child), labelled('Kind', kind)), el('br'),
-			labelled('What to tell parents', body), labelled('Photo (you can leave this out)', file), warning, submit);
+		const form = el('form', {}, el('div', { class: 'controls' }, labelled('Class', group), labelled('For', child), labelled('Kind', kind)), el('br'), ideas,
+			labelled('What to tell parents', body), labelled('Photo (you can leave this out)', file), warning,
+			el('label', { class: 'check' }, alert, 'Send an alert to their phones'), submit);
 		form.addEventListener('submit', async (event) => {
 			event.preventDefault();
 			submit.disabled = true;
@@ -54,11 +69,13 @@ window.SchoolDay = function ({ el, box, heading, button, labelled, choices, buil
 					path = `${crypto.randomUUID()}.jpg`;
 					await data.addPhoto(path, await fitPhoto(file.files[0]), 'class-photos');
 				}
-				await data.add('updates', { class_name: group.value, student_id: child.value ? Number(child.value) : null, kind: kind.value, body: body.value.trim(), photo_path: path });
+				const target = { class_name: group.value, student_id: child.value ? Number(child.value) : null };
+				await data.add('updates', { ...target, kind: kind.value, body: body.value.trim(), photo_path: path });
 				body.value = '';
 				file.value = '';
+				idea.value = '';
 				await showList();
-				say('Shared.');
+				say(alert.checked ? `Shared. ${await alertParents(target)}` : 'Shared.');
 			} catch (error) { say(error.message, true); }
 			submit.disabled = false;
 		});
@@ -96,13 +113,13 @@ window.SchoolDay = function ({ el, box, heading, button, labelled, choices, buil
 				box(el('h3', {}, `Family of ${name}`), buildForm([{ name: 'body', label: 'Your message', type: 'textarea', max: 1000, required: true }], {}, 'Send', async ({ body }) => {
 					await data.add('messages', { student_id: studentId, from_school: true, body });
 					await showThread(studentId, name);
-					say('Sent. The parents see it when they open the app.');
+					say(`Sent. ${await alertParents({ student_id: studentId })}`);
 				})),
 				box(...(thread.length ? thread.map((message) => family.messageBubble(message, 'School', 'Parent')) : [el('p', {}, 'No messages yet.')])));
 		}
 
 		await showList();
-		return [heading('Messages', 'Parents get no alert on their phone, so call them when it is urgent.'), place];
+		return [heading('Messages', 'Parents who turned on alerts get one on their phone. Call them when it is urgent.'), place];
 	}
 
 	// ---- Progress reports ----

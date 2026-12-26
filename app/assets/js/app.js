@@ -429,14 +429,16 @@
 		async function showList() {
 			const [chosenDay, chosenClass] = [day.value, group.value];
 			if (!chosenDay) return;
-			const [children, marks, absences] = await Promise.all([
+			const [children, marks, absences, notes] = await Promise.all([
 				data.list('students', `&status=eq.active&class_name=eq.${chosenClass}&admitted_on=lte.${chosenDay}&order=full_name`),
 				data.list('attendance', `&day=eq.${chosenDay}&limit=1000`),
-				data.list('absences', `&from_day=lte.${chosenDay}&to_day=gte.${chosenDay}&limit=1000`)
+				data.list('absences', `&from_day=lte.${chosenDay}&to_day=gte.${chosenDay}&limit=1000`),
+				data.list('morning_notes', `&day=eq.${chosenDay}&limit=1000`)
 			]);
 			if (day.value !== chosenDay || group.value !== chosenClass) return; // Something else was chosen meanwhile.
 			const marked = new Map(marks.map((mark) => [mark.student_id, mark]));
 			const reasons = new Map(absences.map((absence) => [absence.student_id, absence.reason]));
+			const mornings = new Map(notes.map((note) => [note.student_id, [...note.signs.map((sign) => family.SIGNS[sign]), note.words].filter(Boolean).join(', ')]));
 			const saved = children.some((child) => marked.has(child.id));
 			const ticks = children.map((child) => el('input', { type: 'checkbox', checked: marked.get(child.id)?.is_present ?? !reasons.has(child.id) }));
 			const count = el('p');
@@ -445,7 +447,8 @@
 			showCount();
 			place.replaceChildren(box(...(children.length ? [
 				el('p', {}, saved ? 'Attendance is saved for this day. You can still correct it.' : 'Not saved yet. Remove the tick for each child who is absent.'),
-				...children.map((child, index) => el('label', { class: 'check' }, ticks[index], child.full_name, reasons.has(child.id) ? el('span', { class: 'tag' }, `Parents: ${reasons.get(child.id)}`) : null)),
+				...children.map((child, index) => el('label', { class: 'check' }, ticks[index], child.full_name, reasons.has(child.id) ? el('span', { class: 'tag' }, `Parents: ${reasons.get(child.id)}`) : null,
+					mornings.has(child.id) ? el('span', { class: 'tag waiting' }, `This morning: ${mornings.get(child.id)}`) : null)),
 				count,
 				button('Save Attendance', async () => {
 					await data.put('attendance', children.map((child, index) => ({ student_id: child.id, day: chosenDay, is_present: ticks[index].checked })));
@@ -810,11 +813,11 @@
 		];
 	}
 
-	// Everything in the database except the photos. Reads in parts, because the database sends at most 1000 rows at once.
+	// Everything in the database except the photos, and the phones and key for alerts, which are made again when needed. Reads in parts, because the database sends at most 1000 rows at once.
 	const TABLES = {
 		students: 'id', guardians: 'profile_id,student_id', updates: 'id', messages: 'id', absences: 'id', progress_reports: 'id', attendance: 'day,student_id',
 		events: 'id', visitors: 'id', expenses: 'id', gallery_photos: 'id', testimonials: 'id', fee_entries: 'id', enquiries: 'id', job_applications: 'id', notices: 'id', staff_members: 'id', job_openings: 'id',
-		site_content: 'key', settings: 'key', checklist_items: 'id', documents: 'slug', plan_figures: 'key', profiles: 'id'
+		site_content: 'key', settings: 'key', morning_notes: 'day,student_id', checklist_items: 'id', documents: 'slug', plan_figures: 'key', profiles: 'id'
 	};
 
 	async function backUp() {
@@ -871,7 +874,7 @@
 	}
 
 	async function account() {
-		return [heading(t('My Account'), SchoolModel.loginName(profile.email)), box(passwordForm()), button(t('Sign Out'), signOut, 'button alt')];
+		return [heading(t('My Account'), SchoolModel.loginName(profile.email)), profile.role === 'parent' ? await family.alertsSetting() : null, box(passwordForm()), button(t('Sign Out'), signOut, 'button alt')];
 	}
 
 	const tools = { el, box, heading, button, labelled, choices, buildForm, say, confirmed, today, fitPhoto, getData: () => data, getRank: () => RANKS[profile.role] };
@@ -982,6 +985,8 @@
 	}
 
 	async function signOut() {
+		// The next person on this phone must not get this family's alerts.
+		if (profile?.role === 'parent') await SchoolAlerts.turnOff(data).catch(() => {});
 		await auth.signOut({ scope: 'local' });
 		profile = null;
 		location.hash = '';
@@ -1036,6 +1041,7 @@
 				button('Try Again', start), ' ', button('Sign Out', signOut, 'button alt small'))));
 			return;
 		}
+		if (profile.role === 'parent') SchoolAlerts.keepUp(data).catch(() => {});
 		await showScreen();
 	}
 
