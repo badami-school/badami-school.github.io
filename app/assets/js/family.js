@@ -8,18 +8,21 @@ window.SchoolFamily = function ({ el, box, heading, button, labelled, choices, b
 		kannada: 'Kannada', english: 'English', numbers: 'Numbers', movement: 'Movement and play',
 		friends: 'Friends and feelings', art: 'Art and music', habits: 'Daily habits'
 	};
+	const SIGNS = { sleep: 'Slept badly', food: 'Did not eat', unwell: 'A little unwell', upset: 'Upset or sad' };
 	const LEVELS = { starting: 'Just starting', growing: 'Growing', confident: 'Confident' };
 
 	// ---- Cards for parents and staff ----
 
 	// The photos are private, so they are fetched with the person's own sign-in.
-	function privatePhoto(path) {
+	function privatePhoto(path, canSave = false) {
 		const place = el('div', { class: 'update-photo' });
 		getData().privatePhoto(path).then((blob) => {
 			const address = URL.createObjectURL(blob);
 			const image = el('img', { src: address, alt: t('Photo from the class') });
-			image.addEventListener('load', () => URL.revokeObjectURL(address));
 			place.append(image);
+			// A photo that can be saved keeps its address for as long as the page is open.
+			if (canSave) place.append(el('a', { class: 'button small', href: address, download: `school-photo-${path}` }, t('Save Photo')));
+			else image.addEventListener('load', () => URL.revokeObjectURL(address));
 		}).catch(() => place.append(el('p', { class: 'hint' }, t('The photo could not be loaded.'))));
 		return place;
 	}
@@ -79,24 +82,118 @@ window.SchoolFamily = function ({ el, box, heading, button, labelled, choices, b
 	const eventLine = (event) => el('p', {}, el('b', {}, event.title), el('span', { class: 'tag' }, t(event.kind === 'holiday' ? 'Holiday' : 'Event')), el('br'),
 		event.from_day === event.to_day ? date(event.from_day) : `${date(event.from_day)} - ${date(event.to_day)}`);
 
-	const todayScreen = screen('Today', async () => {
+	// What the child's own family and the whole class can see.
+	const forChild = () => `&or=(student_id.eq.${child.id},and(student_id.is.null,class_name.eq.${child.class_name}))&order=created_at.desc`;
+
+	async function alertsBox(again) {
+		if (!SchoolAlerts.isPossible() || SchoolAlerts.isBlocked() || SchoolAlerts.isPutOff() || await SchoolAlerts.isOn()) return null;
+		return box(el('h3', {}, t('Alerts on this phone')), el('p', {}, t('Get an alert when the school writes to you or shares something.')),
+			button(t('Turn On Alerts'), async () => {
+				const isOn = await SchoolAlerts.turnOn(getData());
+				await again();
+				say(t(isOn ? 'Alerts are on.' : 'Alerts stay off. You can turn them on later under My Account.'));
+			}, 'button primary small'), ' ',
+			button(t('Not Now'), async () => {
+				SchoolAlerts.putOff();
+				await again();
+			}, 'button alt small'));
+	}
+
+	// Alerts can be turned on and off here at any time.
+	async function alertsSetting() {
+		const place = el('div');
+		async function show() {
+			let content;
+			if (SchoolAlerts.needsHomeScreen()) content = [el('p', {}, t('On an iPhone, first add this app to the Home Screen: tap Share, then Add to Home Screen. Then open it from there.'))];
+			else if (!SchoolAlerts.isPossible()) content = [el('p', {}, t('This browser cannot show alerts. Try Chrome.'))];
+			else if (SchoolAlerts.isBlocked()) content = [el('p', {}, t('Alerts are blocked on this phone. Allow notifications for this app in the browser settings.'))];
+			else if (await SchoolAlerts.isOn()) {
+				content = [el('p', {}, t('Alerts are on.')), button(t('Turn Off Alerts'), async () => {
+					await SchoolAlerts.turnOff(getData());
+					await show();
+				}, 'button alt small')];
+			} else {
+				content = [el('p', {}, t('Get an alert when the school writes to you or shares something.')), button(t('Turn On Alerts'), async () => {
+					await SchoolAlerts.turnOn(getData());
+					await show();
+				}, 'button primary small')];
+			}
+			place.replaceChildren(box(el('h3', {}, t('Alerts on this phone')), ...content));
+		}
+		await show();
+		return place;
+	}
+
+	// Only before noon, because the teacher needs it at the start of the day.
+	function morningBox(note, mark, again) {
+		if (new Date().getHours() >= 12 || mark?.picked_up_at || (mark && !mark.is_present)) return null;
+		const title = el('h3', {}, t('How is {name} this morning?', { name: child.full_name }));
+		if (note) {
+			return box(title, el('p', {}, [...note.signs.map((sign) => t(SIGNS[sign])), note.words].filter(Boolean).join(', ')), el('p', { class: 'hint' }, t('The teacher can see this.')),
+				button(t('Change'), async () => again(true), 'button alt small'));
+		}
+		return box(title, el('p', {}, t('Tell the teacher if something is different today. If all is well, you need not do anything.')),
+			buildForm([
+				...Object.entries(SIGNS).map(([name, text]) => ({ name, label: t(text), type: 'checkbox' })),
+				{ name: 'words', label: t('Anything else (you can leave this out)'), max: 200 }
+			], {}, t('Tell the Teacher'), async ({ words, ...signs }) => {
+				const chosen = Object.keys(SIGNS).filter((name) => signs[name]);
+				if (!chosen.length && !words) throw new Error(t('Choose one, or write a few words.'));
+				await getData().put('morning_notes', { student_id: child.id, day: today(), signs: chosen, words });
+				await again();
+				say(t('The teacher can see this.'));
+			}));
+	}
+
+	const todayScreen = screen('Today', async (place, again) => {
 		const data = getData();
-		const [marks, updates, events] = await Promise.all([
+		const [marks, updates, events, notes, messages] = await Promise.all([
 			data.list('attendance', `&student_id=eq.${child.id}&day=eq.${today()}`),
-			data.list('updates', `&or=(student_id.eq.${child.id},and(student_id.is.null,class_name.eq.${child.class_name}))&order=created_at.desc&limit=30`),
-			data.list('events', `&to_day=gte.${today()}&order=from_day&limit=5`)
+			data.list('updates', `${forChild()}&limit=30`),
+			data.list('events', `&to_day=gte.${today()}&order=from_day&limit=5`),
+			data.list('morning_notes', `&student_id=eq.${child.id}&day=eq.${today()}`),
+			data.list('messages', `&student_id=eq.${child.id}&order=id.desc&limit=1`)
 		]);
+		const [latest] = messages;
+		// An alert opens this screen, so a message that waits for the parent is shown here too.
+		const isWaiting = latest?.from_school && Date.now() - new Date(latest.created_at) < 7 * 24 * 60 * 60 * 1000;
+		const morning = el('div');
+		const showMorning = (note) => morning.replaceChildren(morningBox(note, marks[0], (change) => change ? showMorning(null) : again()) || '');
+		showMorning(notes[0]);
 		const [mark] = marks;
 		let state = 'Attendance is not marked yet today';
 		if (mark) state = mark.is_present ? 'At school today' : 'Absent today';
 		return [
 			el('div', { class: 'tiles' }, el('div', { class: mark && !mark.is_present ? 'tile bad' : 'tile' }, el('strong', {}, child.full_name),
 				mark?.picked_up_at ? t('Went home at {time} with {name}', { time: clock(mark.picked_up_at), name: mark.picked_up_by }) : t(state))),
+			await alertsBox(again),
+			isWaiting ? box(el('h3', {}, t('Message from the school')), messageBubble(latest, t('School'), t('You')), el('p', {}, el('a', { class: 'button small', href: '#messages' }, t('Open Messages')))) : null,
+			morning,
 			events.length ? box(el('h3', {}, t('Coming up')), ...events.map(eventLine)) : null,
 			box(el('h3', {}, t('From the classroom')), ...(updates.length
 				? updates.map((update) => updateCard(update, update.student_id ? t('Only for your child') : null))
 				: [el('p', {}, t('Nothing yet. Updates from the teacher appear here.'))]))
 		];
+	});
+
+	const PHOTOS_AT_ONCE = 12;
+
+	const photosScreen = screen('Photos', async () => {
+		const album = el('div', { class: 'album' });
+		const older = button(t('Show Older Photos'), showMore, 'button alt small');
+		let shown = 0;
+		async function showMore() {
+			// Asks for one more than it shows, to know whether there are older ones.
+			const updates = await getData().list('updates', `${forChild()}&photo_path=neq.&limit=${PHOTOS_AT_ONCE + 1}&offset=${shown}`);
+			const now = updates.slice(0, PHOTOS_AT_ONCE);
+			shown += now.length;
+			album.append(...now.map((update) => el('article', { class: 'box' }, privatePhoto(update.photo_path, true),
+				el('p', { class: 'hint' }, time(update.created_at)), el('p', { class: 'keep-lines' }, update.body))));
+			older.hidden = updates.length <= PHOTOS_AT_ONCE;
+		}
+		await showMore();
+		if (!shown) return [box(el('p', {}, t('No photos yet. Photos that the teacher shares appear here.')))];
+		return [el('p', {}, t('These photos can show other children too. Please do not post them in public.')), album, el('p', {}, older)];
 	});
 
 	const messagesScreen = screen('Messages', async (place, again) => {
@@ -187,11 +284,12 @@ window.SchoolFamily = function ({ el, box, heading, button, labelled, choices, b
 	const SCREENS = [
 		{ id: 'today', title: 'Today', show: todayScreen },
 		{ id: 'messages', title: 'Messages', show: messagesScreen },
+		{ id: 'photos', title: 'Photos', show: photosScreen },
 		{ id: 'absence', title: 'Absence', show: absenceScreen },
 		{ id: 'fees', title: 'Fees', show: feesScreen },
 		{ id: 'progress', title: 'Progress', show: progressScreen },
 		{ id: 'child', title: 'My Child', show: childScreen }
 	];
 
-	return { SCREENS, UPDATE_KINDS, AREAS, LEVELS, updateCard, messageBubble, receipt, reportCard };
+	return { SCREENS, UPDATE_KINDS, AREAS, SIGNS, LEVELS, alertsSetting, updateCard, messageBubble, receipt, reportCard };
 };
