@@ -4,7 +4,7 @@
 	const TABLES = {
 		enquiry: {
 			table: 'enquiries',
-			fields: { parent_name: 'Parent Name', phone: 'Phone Number', child_name: 'Child Name', class_name: 'Class Required', visit_on: 'Visit Date' },
+			fields: { parent_name: 'Parent Name', phone: 'Phone Number', child_name: 'Child Name', class_name: 'Class Required', visit_on: 'Visit Date', agreed: 'Parent Agrees' },
 			thanks: 'Thank you! Your child is on the waitlist. We will contact you on the number you gave.'
 		},
 		job: {
@@ -14,6 +14,7 @@
 		}
 	};
 
+	const { t } = SchoolKannada;
 	const connected = SchoolModel.isConnected();
 	if (connected) window.showContactDetails({ enquiryForm: 'database', careersForm: 'database' });
 
@@ -29,7 +30,7 @@
 		function setSending(sending) {
 			if (sending) form.dataset.sending = 'true';
 			else delete form.dataset.sending;
-			button.value = sending ? 'Sending...' : label;
+			button.value = sending ? t('Sending...') : label;
 		}
 
 		// Coming back with the browser's Back button restores the page as it was left.
@@ -48,8 +49,12 @@
 			const values = Object.fromEntries(Object.entries(fields).map(([column, name]) => [column, (data.get(name) || '').trim()]).filter(([, value]) => value));
 			try {
 				// Bots fill in the hidden field. They are told it worked, and nothing is saved.
-				if (!data.get('_gotcha')) await SchoolModel.connect(window.SCHOOL_DATABASE).add(table, values);
-				status.textContent = thanks;
+				if (!data.get('_gotcha')) {
+					const school = SchoolModel.connect(window.SCHOOL_DATABASE);
+					await school.add(table, values);
+					school.alertStaff();
+				}
+				status.textContent = t(thanks);
 				form.replaceChildren(status);
 				status.scrollIntoView({ block: 'center' });
 			} catch (error) {
@@ -58,7 +63,7 @@
 					form.submit();
 					return;
 				}
-				status.textContent = error.code === 'P0001' || !refused ? error.message : 'Please check your answers, such as the phone number, and try again.';
+				status.textContent = t(error.code === 'P0001' || !refused ? error.message : 'Please check your answers, such as the phone number, and try again.');
 				setSending(false);
 			}
 		});

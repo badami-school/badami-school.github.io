@@ -99,3 +99,43 @@
 .gallery figcaption { font-size: 0.9em; padding-top: 0.5em; }
 .quotes blockquote { font-style: normal; margin: 0; }
 .quotes footer { font-weight: 400; padding-top: 0.5em; }
+
+/* The boxes of these pages wait for the database, so that nothing jumps. live.js shows them, and without it they appear after 3 seconds. */
+@media (scripting: enabled) {
+	#main[data-wait] { min-height: 100vh; }
+	#main[data-wait] > .box { animation: stop-waiting 0s 3s forwards; visibility: hidden; }
+}
+
+@keyframes stop-waiting {
+	to { visibility: visible; }
+}
+
+.form-note { font-size: 0.9em; margin: 0; }
+
+/* Text in Kannada needs a little more height. */
+:lang(kn) h1, :lang(kn) h2, :lang(kn) h3, :lang(kn) h4 { line-height: 1.5; }
+
+.language-button {
+	-webkit-appearance: none;
+	appearance: none;
+	background: #fff;
+	border: 0;
+	border-radius: 6px;
+	box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+	color: #a94726;
+	cursor: pointer;
+	font: inherit;
+	font-size: 0.85em;
+	font-weight: 400;
+	line-height: 1;
+	padding: 0.7em 1em;
+	position: fixed;
+	right: 0.6em;
+	top: 0.6em;
+	z-index: 10001;
+}
+
+/* On a wide screen the menu is at the top right, so the button goes below. */
+@media screen and (min-width: 841px) {
+	.language-button { bottom: 1em; top: auto; }
+}

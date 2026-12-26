@@ -1,7 +1,15 @@
 // Shows what the staff website saved in the database. If the database cannot be reached,
 // the text already on the page stays.
 (function () {
-	if (!SchoolModel.isConnected()) return;
+	// The pages whose content comes from the database wait for it, so that nothing jumps while someone reads.
+	// They never wait longer than this, and school.css shows them even if this file does not load.
+	const LONGEST_WAIT_MS = 2000;
+	const showPage = () => document.querySelector('#main').removeAttribute('data-wait');
+	if (!SchoolModel.isConnected()) {
+		showPage();
+		return;
+	}
+	const { t, longDate } = SchoolKannada;
 	const school = SchoolModel.connect(window.SCHOOL_DATABASE);
 
 	function make(tag, className, text) {
@@ -16,8 +24,8 @@
 	function noticeCard(notice) {
 		const card = make('div', `notice-item notice-${notice.kind}`);
 		const title = make('div', 'notice-title', `${notice.title} `);
-		title.append(make('span', `notice-tag tag-${notice.kind}`, LABELS[notice.kind]));
-		card.append(make('div', 'notice-date', SchoolModel.longDate(`${notice.notice_date}T00:00:00`)), title, make('p', 'keep-lines', notice.body));
+		title.append(make('span', `notice-tag tag-${notice.kind}`, t(LABELS[notice.kind])));
+		card.append(make('div', 'notice-date', longDate(`${notice.notice_date}T00:00:00`)), title, make('p', 'keep-lines', notice.body));
 		return card;
 	}
 
@@ -36,7 +44,7 @@
 		}
 		card.append(make('h4', '', person.full_name), make('p', 'staff-job', person.job_title));
 		if (person.qualification) card.append(make('p', '', person.qualification));
-		if (person.experience) card.append(make('p', '', `Experience: ${person.experience}`));
+		if (person.experience) card.append(make('p', '', `${t('Experience')}: ${person.experience}`));
 		if (person.about) card.append(make('p', 'keep-lines', person.about));
 		return card;
 	}
@@ -71,18 +79,19 @@
 	}
 
 	async function showEvents(place) {
-		const day = (text) => SchoolModel.longDate(`${text}T00:00:00`);
+		const day = (text) => longDate(`${text}T00:00:00`);
 		fillSection(place, (await school.events(new Date().toLocaleDateString('en-CA'))).map((event) => {
 			const row = make('tr');
 			row.append(make('td', '', event.from_day === event.to_day ? day(event.from_day) : `${day(event.from_day)} - ${day(event.to_day)}`),
-				make('td', '', event.kind === 'holiday' ? `${event.title} (holiday)` : event.title));
+				make('td', '', event.kind === 'holiday' ? `${event.title} (${t('holiday')})` : event.title));
 			return row;
 		}));
 	}
 
 	async function showNotices(place) {
 		const notices = await school.publishedNotices();
-		place.replaceChildren(...(notices.length ? notices.map(noticeCard) : [make('p', '', 'There are no notices right now.')]));
+		place.replaceChildren(...(notices.length ? notices.map(noticeCard) : [make('p', '', t('There are no notices right now.'))]));
+		SchoolKannada.show(place);
 	}
 
 	async function showStaff(place) {
@@ -103,6 +112,7 @@
 			const row = changes.get(element.dataset.edit);
 			if (row) SchoolContent.write(element, row.value, { alt: row.alt, photoUrl: (path) => school.photoUrl(path, 'site-photos') });
 		});
+		SchoolKannada.show();
 	}
 
 	async function showContent() {
@@ -129,7 +139,7 @@
 				return text;
 			}));
 			return column;
-		}) : [make('p', 'col-12', 'There are no open positions right now. You can still send us your details.')]));
+		}) : [make('p', 'col-12', t('There are no open positions right now. You can still send us your details.'))]));
 
 		const option = (title) => new Option(title, title);
 		choices.replaceChildren(choices.options[0], ...(jobs.length ? categories.map((category) => {
@@ -138,6 +148,8 @@
 			group.append(...jobs.filter((job) => job.category === category).map((job) => option(job.title)));
 			return group;
 		}) : [option('General application')]));
+		SchoolKannada.show(place);
+		SchoolKannada.show(choices);
 	}
 
 	async function showSettings() {
@@ -164,7 +176,8 @@
 	const staff = document.querySelector('[data-live="staff"]');
 	const jobs = document.querySelector('[data-live="jobs"]');
 	const others = { gallery: showGallery, testimonials: showTestimonials, events: showEvents };
-	const quietly = (work) => work.catch((error) => console.warn(error.message));
+	const works = [];
+	const quietly = (work) => works.push(work.catch((error) => console.warn(error.message)));
 	if (notices) quietly(showNotices(notices));
 	if (staff) quietly(showStaff(staff));
 	if (jobs) quietly(showJobs(jobs, document.querySelector('[data-live="job-choices"]')));
@@ -174,4 +187,5 @@
 	}
 	quietly(showContent());
 	quietly(showSettings());
+	Promise.race([Promise.all(works), new Promise((resolve) => { setTimeout(resolve, LONGEST_WAIT_MS); })]).then(showPage);
 })();
