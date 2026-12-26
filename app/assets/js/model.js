@@ -50,10 +50,13 @@ window.SchoolModel = (function () {
 			// Makes a login or a new password on the server (supabase/functions/make-login).
 			makeLogin: (values) => request('/functions/v1/make-login', { method: 'POST', body: JSON.stringify(values), headers: { 'Content-Type': 'application/json' } }),
 
-			// Phone alerts for parents (supabase/functions/alert-parents).
+			// Phone alerts (supabase/functions/alert-parents).
 			alertKey: () => request('/functions/v1/alert-parents'),
 			saveAlertDevice: (endpoint) => request('/rest/v1/rpc/save_alert_device', { method: 'POST', body: JSON.stringify({ device: endpoint }), headers: { 'Content-Type': 'application/json' } }),
 			alertParents: (values) => request('/functions/v1/alert-parents', { method: 'POST', body: JSON.stringify(values), headers: { 'Content-Type': 'application/json' } }),
+
+			// Tells staff that something new arrived. It is saved already, so a failed alert is not an error.
+			alertStaff: () => request('/functions/v1/alert-parents', { method: 'POST', body: '{"to_staff":true}', headers: { 'Content-Type': 'application/json' } }).catch(() => {}),
 
 			publishedNotices: () => request('/rest/v1/notices?select=id,title,body,kind,notice_date&is_published=is.true&order=notice_date.desc,id.desc&limit=20'),
 			publishedStaff: () => request('/rest/v1/staff_members?select=id,full_name,job_title,qualification,experience,about,photo_path&is_published=is.true&order=sort_order,id&limit=100'),
@@ -67,6 +70,7 @@ window.SchoolModel = (function () {
 				return Object.fromEntries(rows.map((row) => [row.key, row.value]));
 			},
 
+			publicPhoto: (path, folder) => request(`/storage/v1/object/public/${folder}/${encodeURIComponent(path)}`, { asFile: true }),
 			photoUrl: (path, folder = 'staff-photos') => path ? `${url}/storage/v1/object/public/${folder}/${encodeURIComponent(path)}` : '',
 			privatePhoto: (path) => request(`/storage/v1/object/authenticated/class-photos/${encodeURIComponent(path)}`, { asFile: true }),
 			addPhoto: (path, blob, folder = 'staff-photos') => request(`/storage/v1/object/${folder}/${encodeURIComponent(path)}`, {

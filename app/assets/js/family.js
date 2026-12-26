@@ -1,6 +1,6 @@
 // What a parent sees after signing in, and the cards that parents and staff both see. The database's
 // access rules decide which children a parent can reach, so these screens only ask for "the students".
-window.SchoolFamily = function ({ el, box, heading, button, labelled, choices, buildForm, say, today, getData }) {
+window.SchoolFamily = function ({ el, box, heading, button, labelled, choices, buildForm, say, today, getData, getRank }) {
 	const { t, date, time, clock } = window.SchoolLanguage;
 
 	const UPDATE_KINDS = { day: 'In class', homework: 'To do at home', plan: 'This week\'s plan', meal: 'Food', news: 'News' };
@@ -13,17 +13,26 @@ window.SchoolFamily = function ({ el, box, heading, button, labelled, choices, b
 
 	// ---- Cards for parents and staff ----
 
+	// A photo is fetched only when the person scrolls near it, which saves mobile data.
+	const waiting = new WeakMap();
+	const watcher = new IntersectionObserver((places) => places.filter((place) => place.isIntersecting).forEach(({ target }) => {
+		watcher.unobserve(target);
+		waiting.get(target)();
+	}), { rootMargin: '300px' });
+
 	// The photos are private, so they are fetched with the person's own sign-in.
 	function privatePhoto(path, canSave = false) {
-		const place = el('div', { class: 'update-photo' });
-		getData().privatePhoto(path).then((blob) => {
+		const place = el('div', { class: 'update-photo is-waiting' });
+		waiting.set(place, () => getData().privatePhoto(path).then((blob) => {
 			const address = URL.createObjectURL(blob);
 			const image = el('img', { src: address, alt: t('Photo from the class') });
 			place.append(image);
 			// A photo that can be saved keeps its address for as long as the page is open.
 			if (canSave) place.append(el('a', { class: 'button small', href: address, download: `school-photo-${path}` }, t('Save Photo')));
 			else image.addEventListener('load', () => URL.revokeObjectURL(address));
-		}).catch(() => place.append(el('p', { class: 'hint' }, t('The photo could not be loaded.'))));
+		}).catch(() => place.append(el('p', { class: 'hint' }, t('The photo could not be loaded.'))))
+			.finally(() => place.classList.remove('is-waiting')));
+		watcher.observe(place);
 		return place;
 	}
 
@@ -82,14 +91,21 @@ window.SchoolFamily = function ({ el, box, heading, button, labelled, choices, b
 	const eventLine = (event) => el('p', {}, el('b', {}, event.title), el('span', { class: 'tag' }, t(event.kind === 'holiday' ? 'Holiday' : 'Event')), el('br'),
 		event.from_day === event.to_day ? date(event.from_day) : `${date(event.from_day)} - ${date(event.to_day)}`);
 
-	// What the child's own family and the whole class can see.
-	const forChild = () => `&or=(student_id.eq.${child.id},and(student_id.is.null,class_name.eq.${child.class_name}))&order=created_at.desc`;
+	// What is only for this child, and what each class shared while the child was in it.
+	async function forChild() {
+		const times = await getData().list('class_times', `&student_id=eq.${child.id}`);
+		const moment = (text) => `"${encodeURIComponent(text)}"`;
+		const classes = times.map((time) => `and(student_id.is.null,class_name.eq.${time.class_name},created_at.gte.${moment(time.from_at)}${time.to_at ? `,created_at.lt.${moment(time.to_at)}` : ''})`);
+		return `&or=(${[`student_id.eq.${child.id}`, ...classes].join(',')})&order=created_at.desc`;
+	}
+
+	const whyAlerts = () => getRank() ? 'Get an alert when a parent writes or a new form arrives.' : t('Get an alert when the school writes to you or shares something.');
 
 	async function alertsBox(again) {
 		if (!SchoolAlerts.isPossible() || SchoolAlerts.isBlocked() || SchoolAlerts.isPutOff() || await SchoolAlerts.isOn()) return null;
-		return box(el('h3', {}, t('Alerts on this phone')), el('p', {}, t('Get an alert when the school writes to you or shares something.')),
+		return box(el('h3', {}, t('Alerts on this phone')), el('p', {}, whyAlerts()),
 			button(t('Turn On Alerts'), async () => {
-				const isOn = await SchoolAlerts.turnOn(getData());
+				const isOn = await SchoolAlerts.turnOn(getData(), Boolean(getRank()));
 				await again();
 				say(t(isOn ? 'Alerts are on.' : 'Alerts stay off. You can turn them on later under My Account.'));
 			}, 'button primary small'), ' ',
@@ -113,8 +129,8 @@ window.SchoolFamily = function ({ el, box, heading, button, labelled, choices, b
 					await show();
 				}, 'button alt small')];
 			} else {
-				content = [el('p', {}, t('Get an alert when the school writes to you or shares something.')), button(t('Turn On Alerts'), async () => {
-					await SchoolAlerts.turnOn(getData());
+				content = [el('p', {}, whyAlerts()), button(t('Turn On Alerts'), async () => {
+					await SchoolAlerts.turnOn(getData(), Boolean(getRank()));
 					await show();
 				}, 'button primary small')];
 			}
@@ -147,9 +163,10 @@ window.SchoolFamily = function ({ el, box, heading, button, labelled, choices, b
 
 	const todayScreen = screen('Today', async (place, again) => {
 		const data = getData();
+		const mine = await forChild();
 		const [marks, updates, events, notes, messages] = await Promise.all([
 			data.list('attendance', `&student_id=eq.${child.id}&day=eq.${today()}`),
-			data.list('updates', `${forChild()}&limit=30`),
+			data.list('updates', `${mine}&limit=30`),
 			data.list('events', `&to_day=gte.${today()}&order=from_day&limit=5`),
 			data.list('morning_notes', `&student_id=eq.${child.id}&day=eq.${today()}`),
 			data.list('messages', `&student_id=eq.${child.id}&order=id.desc&limit=1`)
@@ -180,11 +197,12 @@ window.SchoolFamily = function ({ el, box, heading, button, labelled, choices, b
 
 	const photosScreen = screen('Photos', async () => {
 		const album = el('div', { class: 'album' });
+		const mine = await forChild();
 		const older = button(t('Show Older Photos'), showMore, 'button alt small');
 		let shown = 0;
 		async function showMore() {
 			// Asks for one more than it shows, to know whether there are older ones.
-			const updates = await getData().list('updates', `${forChild()}&photo_path=neq.&limit=${PHOTOS_AT_ONCE + 1}&offset=${shown}`);
+			const updates = await getData().list('updates', `${mine}&photo_path=neq.&limit=${PHOTOS_AT_ONCE + 1}&offset=${shown}`);
 			const now = updates.slice(0, PHOTOS_AT_ONCE);
 			shown += now.length;
 			album.append(...now.map((update) => el('article', { class: 'box' }, privatePhoto(update.photo_path, true),
@@ -202,6 +220,7 @@ window.SchoolFamily = function ({ el, box, heading, button, labelled, choices, b
 			box(el('p', {}, t('Write to the school. In an emergency, please call.')),
 				buildForm([{ name: 'body', label: t('Your message'), type: 'textarea', max: 1000, required: true }], {}, t('Send'), async ({ body }) => {
 					await getData().add('messages', { student_id: child.id, from_school: false, body });
+					getData().alertStaff();
 					await again();
 					say(t('Sent.'));
 				})),
@@ -250,6 +269,7 @@ window.SchoolFamily = function ({ el, box, heading, button, labelled, choices, b
 					{ name: 'reference', label: t('Reference number from the UPI app'), max: 50, required: true }
 				], {}, t('I Have Paid'), async ({ amount, reference }) => {
 					await getData().add('messages', { student_id: child.id, from_school: false, body: `I paid ${SchoolModel.rupees(amount)} by UPI. Reference number: ${reference}` });
+					getData().alertStaff();
 					await again();
 					say(t('We will check it and add your receipt here.'));
 				})) : null,
@@ -291,5 +311,5 @@ window.SchoolFamily = function ({ el, box, heading, button, labelled, choices, b
 		{ id: 'child', title: 'My Child', show: childScreen }
 	];
 
-	return { SCREENS, UPDATE_KINDS, AREAS, SIGNS, LEVELS, alertsSetting, updateCard, messageBubble, receipt, reportCard };
+	return { SCREENS, UPDATE_KINDS, AREAS, SIGNS, LEVELS, alertsBox, alertsSetting, updateCard, messageBubble, receipt, reportCard };
 };

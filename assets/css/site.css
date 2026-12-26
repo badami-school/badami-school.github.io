@@ -42,8 +42,8 @@ input[type="number"]:invalid {
 
 input[type="tel"]:focus,
 input[type="number"]:focus {
-	border-color: #e89980;
-	box-shadow: 0 0 0 2px #e89980;
+	border-color: #a94726;
+	box-shadow: 0 0 0 2px #a94726;
 }
 
 /* Spam trap: people never see it, bots fill it in and Formspree drops the entry. */

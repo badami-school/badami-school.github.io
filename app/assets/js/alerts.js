@@ -1,5 +1,5 @@
-// Alerts on a parent's phone. The browser gives this phone an address, the database keeps it, and
-// supabase/functions/alert-parents sends to it when the school writes.
+// Alerts on the phone of a parent or a staff member. The browser gives this phone an address, the database keeps it, and
+// supabase/functions/alert-parents sends to it when somebody writes.
 window.SchoolAlerts = (function () {
 	const LATER = 'school-alerts-later';
 
@@ -18,11 +18,11 @@ window.SchoolAlerts = (function () {
 
 	const bytes = (text) => Uint8Array.from(atob(text.replaceAll('-', '+').replaceAll('_', '/')), (letter) => letter.charCodeAt(0));
 
-	// Answers false when the parent says no to the phone's own question.
-	async function turnOn(data) {
+	// Answers false when the person says no to the phone's own question.
+	async function turnOn(data, isStaff) {
 		if (await Notification.requestPermission() !== 'granted') return false;
 		const { key } = await data.alertKey();
-		await navigator.serviceWorker.register('sw.js');
+		await navigator.serviceWorker.register(isStaff ? 'sw.js?for=staff' : 'sw.js');
 		const { pushManager } = await navigator.serviceWorker.ready;
 		await (await pushManager.getSubscription())?.unsubscribe(); // An old one may belong to an older key.
 		const { endpoint } = await pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytes(key) });
@@ -37,7 +37,7 @@ window.SchoolAlerts = (function () {
 		await current.unsubscribe();
 	}
 
-	// The browser can change the address, and another parent can sign in on this phone.
+	// The browser can change the address, and another person can sign in on this phone.
 	async function keepUp(data) {
 		if (await isOn()) await data.saveAlertDevice((await subscription()).endpoint);
 	}

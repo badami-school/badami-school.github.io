@@ -45,6 +45,19 @@
 		return element;
 	}
 
+	// Saves a money record. When the first try was saved but its answer got lost, the database knows the request_id.
+	async function saveOnce(table, values, showAgain) {
+		try {
+			await data.add(table, values);
+		} catch (error) {
+			if (error.code !== '23505') throw error;
+			await showAgain();
+			throw new Error('This was saved the first time already, so it was not added again. Check the list below.');
+		}
+		await showAgain();
+		say('Saved.');
+	}
+
 	const box = (...children) => el('section', { class: 'box' }, ...children);
 	const heading = (title, text) => el('header', {}, el('h2', {}, title), text ? el('p', {}, text) : null);
 	const capital = (text) => text.charAt(0).toUpperCase() + text.slice(1);
@@ -115,19 +128,22 @@
 
 	async function dashboard() {
 		const rank = RANKS[profile.role];
-		const [checklist, children, marks, messages, enquiries, jobs] = await Promise.all([
+		const [checklist, children, marks, messages, enquiries, jobs, backups] = await Promise.all([
 			data.list('checklist_items'),
 			data.list('students', '&status=eq.active'),
 			data.list('attendance', `&day=eq.${today()}&is_present=is.true`),
 			data.list('latest_messages', '&from_school=is.false'),
 			rank >= 2 ? data.list('enquiries', '&status=eq.new') : [],
-			rank >= 2 ? data.list('job_applications', '&status=eq.new') : []
+			rank >= 2 ? data.list('job_applications', '&status=eq.new') : [],
+			rank >= 4 ? data.list('backup_log', '&order=id.desc&limit=100') : null
 		]);
 		const done = checklist.filter((item) => item.status === 'done').length;
 		const tile = (href, number, text) => el('a', { class: 'tile', href }, el('strong', {}, String(number)), text);
 		const next = checklist.filter((item) => item.status !== 'done').sort((a, b) => a.sort_order - b.sort_order).slice(0, 3);
 		return [
 			heading('Dashboard', `Signed in as ${ROLE_NAMES[profile.role]}.`),
+			backups && backupReminder(backups),
+			await family.alertsBox(showScreen),
 			el('div', { class: 'tiles' },
 				rank >= 2 ? tile('#enquiries', enquiries.length, 'new admission enquiries') : null,
 				rank >= 2 ? tile('#jobs', jobs.length, 'new job applications') : null,
@@ -219,42 +235,55 @@
 	});
 
 	// Notices, staff profiles and the checklist work the same way: a list, and a form to add or edit.
-	function records({ table, order, title, intro, addLabel, empty, fields, describe, editRank = 2, fileName, photo, action }) {
+	function records({ table, order, title, intro, addLabel, empty, fields, describe, editRank = 2, fileName, photo, action, search, photosWith }) {
 		return async function () {
 			const canEdit = RANKS[profile.role] >= editRank;
 			const place = el('div');
 
 			async function showList() {
 				const rows = await data.list(table, `&order=${order}`);
+				const cards = rows.map(card);
+				const find = el('input', { type: 'search', name: 'find' });
+				find.addEventListener('input', () => {
+					const words = find.value.trim().toLowerCase();
+					cards.forEach((one, index) => { one.hidden = !search(rows[index]).toLowerCase().includes(words); });
+				});
 				place.replaceChildren(box(
 					canEdit ? button(addLabel, async () => edit({}), 'button primary small') : null,
 					canEdit && fileName && rows.length ? ' ' : null,
 					canEdit && fileName && rows.length ? button('Download for Excel', async () => download(fileName, rows)) : null,
 					canEdit ? el('hr') : null,
-					...(rows.length ? rows.map((record) => el('article', { class: 'record' }, ...describe(record),
-						canEdit ? el('div', { class: 'controls' },
-							button('Edit', async () => edit(record)),
-							action ? button(action.label, async () => place.replaceChildren(await action.open(record, showList))) : null,
-							button('Delete', async () => {
-								if (!confirmed('Delete this for good?')) return;
-								try {
-									await data.remove(table, 'id', record.id);
-								} catch (error) {
-									if (error.code !== '23503') throw error;
-									throw new Error('This child has fee records, so it cannot be deleted. Change the status to Left instead.');
-								}
-								if (record.photo_path) await data.removePhoto(record.photo_path, photo.folder);
-								await showList();
-							}, 'button alt small')) : null)) : [el('p', {}, empty)])));
+					search && rows.length > 5 ? labelled('Find', find) : null,
+					...(rows.length ? cards : [el('p', {}, empty)])));
 			}
+
+			const card = (record) => el('article', { class: 'record' }, ...describe(record),
+				canEdit ? el('div', { class: 'controls' },
+					button('Edit', async () => edit(record)),
+					action ? button(action.label, async () => place.replaceChildren(await action.open(record, showList))) : null,
+					button('Delete', async () => {
+						if (!confirmed('Delete this for good?')) return;
+						const photos = photosWith ? await photosWith(record) : [];
+						if (record.photo_path) photos.push([record.photo_path, photo.folder]);
+						try {
+							await data.remove(table, 'id', record.id);
+						} catch (error) {
+							if (error.code !== '23503') throw error;
+							throw new Error('This child has fee records, so it cannot be deleted. Change the status to Left instead.');
+						}
+						const results = await Promise.allSettled(photos.map(([path, folder]) => data.removePhoto(path, folder)));
+						await showList();
+						if (results.some((result) => result.status === 'rejected')) throw new Error('Deleted, but a photo is still in the storage. Tell the person who looks after the app.');
+					}, 'button alt small')) : null);
 
 			function edit(record) {
 				const file = photo ? el('input', { type: 'file', accept: 'image/*' }) : null;
 				const form = buildForm(fields, record, 'Save', async (values) => {
 					if (photo?.required && !record.photo_path && !file.files[0]) throw new Error('Choose a photo first.');
 					if (file?.files[0]) {
-						values.photo_path = `${crypto.randomUUID()}.jpg`;
-						await data.addPhoto(values.photo_path, await smallPhoto(file.files[0], photo.width, photo.height), photo.folder);
+						const small = await smallPhoto(file.files[0], photo.width, photo.height);
+						values.photo_path = photoName(small);
+						await data.addPhoto(values.photo_path, small, photo.folder);
 						if (record.photo_path) await data.removePhoto(record.photo_path, photo.folder).catch(() => {});
 					}
 					if (record.id) await data.change(table, 'id', record.id, values);
@@ -301,8 +330,13 @@
 		const [cutWidth, cutHeight] = [width / scale, height / scale];
 		const canvas = el('canvas', { width, height });
 		canvas.getContext('2d').drawImage(picture, (picture.width - cutWidth) / 2, (picture.height - cutHeight) / 2, cutWidth, cutHeight, 0, 0, width, height);
-		return new Promise((resolve) => { canvas.toBlob(resolve, 'image/jpeg', 0.8); });
+		const save = (type) => new Promise((resolve) => { canvas.toBlob(resolve, type, 0.8); });
+		// WebP is smaller. A browser that cannot make it answers with a large PNG, and then JPEG is better.
+		const webp = await save('image/webp');
+		return webp?.type === 'image/webp' ? webp : save('image/jpeg');
 	}
+
+	const photoName = (blob) => `${crypto.randomUUID()}.${blob.type === 'image/webp' ? 'webp' : 'jpg'}`;
 
 	// Keeps the whole picture and only makes it smaller.
 	async function fitPhoto(file) {
@@ -398,12 +432,14 @@
 		fields: [
 			{ name: 'full_name', label: 'Child\'s name', max: 100, required: true },
 			{ name: 'birth_date', label: 'Birthday', type: 'date' },
-			{ name: 'class_name', label: 'Class', type: 'select', start: 'Nursery', options: CLASSES },
+			{ name: 'class_name', label: 'Class. When the child moves up, change it here. The parents keep the photos of the old class.', type: 'select', start: 'Nursery', options: CLASSES },
 			{ name: 'parent_name', label: 'Parent\'s name', max: 100, required: true },
 			{ name: 'phone', label: 'Phone number', type: 'tel', max: 20, required: true },
 			{ name: 'other_contact', label: 'Another person to call in an emergency', max: 200 },
 			{ name: 'pickup_people', label: 'Who may take the child home', max: 300 },
 			{ name: 'health_notes', label: 'Allergies and health notes', type: 'textarea', max: 1000 },
+			{ name: 'consent_by', label: 'Parent who signed that the school may keep these details', max: 100 },
+			{ name: 'consent_on', label: 'Signed on', type: 'date' },
 			{ name: 'photo_ok', label: 'Parents agree to photos in class updates', type: 'checkbox', start: false },
 			{ name: 'admitted_on', label: 'Joined on', type: 'date', required: true, start: today() },
 			{ name: 'status', label: 'Status', type: 'select', start: 'active', options: [['active', 'Active'], ['left', 'Left the school']] }
@@ -415,8 +451,12 @@
 			record.other_contact ? el('p', {}, `Emergency: ${record.other_contact}`) : null,
 			record.pickup_people ? el('p', {}, `May take the child home: ${record.pickup_people}`) : null,
 			record.health_notes ? el('p', { class: 'keep-lines' }, el('b', {}, 'Health: '), record.health_notes) : null,
+			el('p', {}, record.consent_by && record.consent_on ? `Consent: ${record.consent_by}, ${SchoolLanguage.date(record.consent_on)}` : el('span', { class: 'tag waiting' }, 'No signed consent yet')),
 			el('p', {}, record.photo_ok ? 'Photos: parents agreed' : 'Photos: parents have not agreed')
 		],
+		search: (record) => `${record.full_name} ${record.parent_name} ${record.phone} ${record.class_name}`,
+		// The updates about a child are deleted with the child, so their photos must go too.
+		photosWith: async (record) => (await data.list('updates', `&student_id=eq.${record.id}&photo_path=neq.`)).map((update) => [update.photo_path, 'class-photos']),
 		action: { label: 'Parents\' Login', open: (record, back) => schoolDay.parentLogin(record, back) }
 	});
 
@@ -510,7 +550,9 @@
 		}
 
 		async function showChild(child) {
-			const entries = await data.list('fee_entries', `&student_id=eq.${child.id}&order=entry_date.desc,id.desc`);
+			const [entries, deleted] = await Promise.all([data.list('fee_entries', `&student_id=eq.${child.id}&order=entry_date.desc,id.desc`),
+				data.list('deleted_money', `&student_id=eq.${child.id}&order=id.desc`)]);
+			const requestId = crypto.randomUUID();
 			const sum = (kind) => entries.filter((entry) => entry.kind === kind).reduce((total, entry) => total + Number(entry.amount), 0);
 			const form = buildForm([
 				{ name: 'kind', label: 'What to add', type: 'select', start: 'payment', options: [['payment', 'Payment received'], ['charge', 'Fee to be paid']] },
@@ -521,21 +563,19 @@
 			], {}, 'Add', async (values) => {
 				if (values.kind === 'payment' && !values.method) throw new Error('Choose how it was paid.');
 				if (values.kind === 'charge') values.method = '';
-				await data.add('fee_entries', { ...values, student_id: child.id });
-				await showChild(child);
-				say('Saved.');
+				await saveOnce('fee_entries', { ...values, student_id: child.id, request_id: requestId }, () => showChild(child));
 			});
 			place.replaceChildren(
 				el('p', {}, button('Back to All Students', showList, 'button alt small')),
 				box(el('h3', {}, child.full_name), el('p', {}, `Fees ${SchoolModel.rupees(sum('charge'))} · Paid ${SchoolModel.rupees(sum('payment'))} · `, el('b', {}, `Due ${SchoolModel.rupees(sum('charge') - sum('payment'))}`)), el('hr'), form),
 				box(el('h3', {}, 'History'), ...(entries.length ? entries.map((entry) => el('article', { class: 'record' },
-					el('p', {}, el('b', {}, `${entry.kind === 'payment' ? 'Paid' : 'Fee'} ${SchoolModel.rupees(entry.amount)}`), ` · ${SchoolModel.longDate(`${entry.entry_date}T00:00:00`)}`, entry.method ? ` · ${entry.method}` : '', entry.note ? ` · ${entry.note}` : ''),
+					el('p', {}, el('b', {}, `${entry.kind === 'payment' ? 'Paid' : 'Fee'} ${SchoolModel.rupees(entry.amount)}`), ` · ${SchoolModel.longDate(`${entry.entry_date}T00:00:00`)}`, entry.method ? ` · ${entry.method}` : '', entry.note ? ` · ${entry.note}` : '', entry.recorded_by ? ` · written by ${entry.recorded_by}` : ''),
 					entry.kind === 'payment' ? button('Receipt', async () => showReceipt(child, entry)) : null, ' ',
 					RANKS[profile.role] >= 3 ? button('Delete', async () => {
 						if (!confirmed('Delete this entry for good?')) return;
 						await data.remove('fee_entries', 'id', entry.id);
 						await showChild(child);
-					}, 'button alt small') : null)) : [el('p', {}, 'Nothing yet. Start by adding the fee to be paid.')])));
+					}, 'button alt small') : null)) : [el('p', {}, 'Nothing yet. Start by adding the fee to be paid.')])), schoolDay.deletedMoney(deleted) || '');
 		}
 
 		function showReceipt(child, entry) {
@@ -651,7 +691,7 @@
 
 	// The page editor. It reads each school page and offers every part marked with data-edit, so a new
 	// part of a page needs no change here.
-	const PAGES = [['index', 'Home'], ['about', 'About'], ['academics', 'Academics'], ['faculty', 'Our Staff'], ['noticeboard', 'Notices'], ['careers', 'Careers'], ['apply', 'Admissions'], ['site', 'Every page']];
+	const PAGES = [['index', 'Home'], ['about', 'About'], ['academics', 'Academics'], ['faculty', 'Our Staff'], ['noticeboard', 'Notices'], ['careers', 'Careers'], ['apply', 'Admissions'], ['privacy', 'Privacy'], ['site', 'Every page']];
 	const HINTS = {
 		list: 'Write one point on each line.',
 		table: 'Write one row on each line, with | between the time and the activity.',
@@ -730,8 +770,9 @@
 					if (useOriginal) {
 						if (saved) await data.remove('site_content', 'key', key);
 					} else if (file.files[0]) {
-						const path = `${crypto.randomUUID()}.jpg`;
-						await data.addPhoto(path, await smallPhoto(file.files[0], width, height), 'site-photos');
+						const small = await smallPhoto(file.files[0], width, height);
+						const path = photoName(small);
+						await data.addPhoto(path, small, 'site-photos');
 						await data.put('site_content', { key, value: path, alt: alt.value.trim() });
 					} else if (saved) {
 						await data.put('site_content', { key, value: saved.value, alt: alt.value.trim() });
@@ -813,14 +854,35 @@
 		];
 	}
 
-	// Everything in the database except the photos, and the phones and key for alerts, which are made again when needed. Reads in parts, because the database sends at most 1000 rows at once.
+	// Everything in the database except the phones, key and counters for alerts, which are made again when needed. Reads in parts, because the database sends at most 1000 rows at once.
 	const TABLES = {
-		students: 'id', guardians: 'profile_id,student_id', updates: 'id', messages: 'id', absences: 'id', progress_reports: 'id', attendance: 'day,student_id',
+		students: 'id', guardians: 'profile_id,student_id', class_times: 'student_id,from_at', deleted_money: 'id', backup_log: 'id', updates: 'id', messages: 'id', absences: 'id', progress_reports: 'id', attendance: 'day,student_id',
 		events: 'id', visitors: 'id', expenses: 'id', gallery_photos: 'id', testimonials: 'id', fee_entries: 'id', enquiries: 'id', job_applications: 'id', notices: 'id', staff_members: 'id', job_openings: 'id',
 		site_content: 'key', settings: 'key', morning_notes: 'day,student_id', checklist_items: 'id', documents: 'slug', plan_figures: 'key', profiles: 'id'
 	};
 
-	async function backUp() {
+	const PHOTO_FOLDERS = {
+		staff_members: 'staff-photos', gallery_photos: 'gallery', updates: 'class-photos'
+	};
+
+	// Every photo that the backup names, as [folder, file name].
+	const photosIn = (backup) => [
+		...Object.entries(PHOTO_FOLDERS).flatMap(([table, folder]) => backup[table].filter((row) => row.photo_path).map((row) => [folder, row.photo_path])),
+		...backup.site_content.filter((row) => /^[\w-]{36}\.(webp|jpg)$/.test(row.value)).map((row) => ['site-photos', row.value])
+	];
+
+	const daysSince = (row) => row ? Math.floor((Date.now() - new Date(row.made_at)) / (24 * 60 * 60 * 1000)) : Infinity;
+
+	// Data once a week. Photos once a month, because they are large and the free plan limits downloads.
+	function backupReminder(log) {
+		const last = daysSince(log[0]);
+		const lastPhotos = daysSince(log.find((row) => row.with_photos));
+		if (last < 7 && lastPhotos < 31) return null;
+		const text = last < 7 ? 'The photos have not been in a backup for a month.' : last === Infinity ? 'No backup has been made yet.' : `The last backup was ${last} days ago.`;
+		return box(el('h3', {}, 'Time for a backup'), el('p', {}, `${text} If the database is lost, a backup is the only way to get everything back.`), el('a', { class: 'button primary small', href: '#people' }, 'Go to Backup'));
+	}
+
+	async function backUp(withPhotos) {
 		const backup = {};
 		for (const [table, order] of Object.entries(TABLES)) {
 			backup[table] = [];
@@ -830,16 +892,34 @@
 				backup[table].push(...part);
 			} while (part.length === 1000);
 		}
-		saveFile(`school-backup-${today()}.json`, JSON.stringify(backup, null, '\t'), 'application/json');
+		const name = `school-backup-${today()}`;
+		const text = JSON.stringify(backup, null, '\t');
+		const lost = [];
+		if (withPhotos) {
+			const photos = photosIn(backup);
+			const files = [{ name: 'school-backup.json', blob: new Blob([text]) }];
+			for (const [index, [folder, path]] of photos.entries()) {
+				say(`Getting photo ${index + 1} of ${photos.length}. Keep this page open.`);
+				try {
+					files.push({ name: `photos/${folder}/${path}`, blob: folder === 'class-photos' ? await data.privatePhoto(path) : await data.publicPhoto(path, folder) });
+				} catch { lost.push(path); }
+			}
+			saveFile(`${name}.zip`, await SchoolZip.make(files), 'application/zip');
+		} else {
+			saveFile(`${name}.json`, text, 'application/json');
+		}
+		if (lost.length) throw new Error(`The backup is saved, but ${lost.length} photos could not be read. Try again with a better connection.`);
+		await data.add('backup_log', { with_photos: withPhotos });
 		say('Backup downloaded. Keep it somewhere private.');
 	}
 
 	async function people() {
-		const profiles = (await data.list('profiles', '&order=created_at')).filter((record) => record.role !== 'parent');
+		const [everyone, log] = await Promise.all([data.list('profiles', '&order=created_at'), data.list('backup_log', '&order=id.desc&limit=1')]);
+		const profiles = everyone.filter((record) => record.role !== 'parent');
 		const made = el('div');
-		async function makeLogin(phone, fullName, role) {
+		async function makeLogin(phone, fullName, role, reset = false) {
 			if (phone.replace(/\D/g, '').length < 10) throw new Error('Write the whole phone number.');
-			const { password } = await data.makeLogin({ email: SchoolModel.loginEmail(phone), role, full_name: fullName });
+			const { password } = await data.makeLogin({ email: SchoolModel.loginEmail(phone), role, full_name: fullName, reset });
 			made.replaceChildren(schoolDay.newLogin(fullName, phone, password));
 			made.scrollIntoView({ block: 'center' });
 		}
@@ -855,15 +935,16 @@
 						say('Saved.');
 					}, 'button primary small'),
 					record.role && record.id !== profile.id && SchoolModel.loginName(record.email) !== record.email
-						? button('New Password', async () => makeLogin(SchoolModel.loginName(record.email), record.full_name, record.role)) : null));
+						? button('New Password', async () => makeLogin(SchoolModel.loginName(record.email), record.full_name, record.role, true)) : null));
 			})),
 			box(el('h3', {}, 'Add a staff login'), buildForm([
 				{ name: 'full_name', label: 'Name', max: 100, required: true },
 				{ name: 'phone', label: 'Phone number', type: 'tel', max: 20, required: true },
 				{ name: 'role', label: 'Role', type: 'select', start: 'staff', options: Object.entries(ROLE_NAMES) }
 			], {}, 'Make a Login', async (values) => makeLogin(values.phone, values.full_name, values.role))),
-			box(el('h3', {}, 'Backup'), el('p', {}, 'The database keeps no backups of its own. Download one every week. The file has private details of children and families, so keep it somewhere safe.'),
-				button('Download a Backup', backUp)),
+			box(el('h3', {}, 'Backup'), el('p', {}, 'The database keeps no backups of its own. Download one every week, and one with photos every month. The file has private details of children and families, so keep it somewhere safe.'),
+				log[0] ? el('p', {}, `Last backup: ${SchoolLanguage.time(log[0].made_at)}`) : null,
+				button('Download a Backup', async () => backUp(false)), ' ', button('Download With Photos', async () => backUp(true))),
 			box(el('h3', {}, 'What each role can do'), el('ul', {},
 				el('li', {}, 'Staff: see the students, mark attendance, share daily updates, answer parents, write reports, note visitors, see the checklist and the playbook, and use the AI Co-Pilot.'),
 				el('li', {}, 'Principal: also manage students, parents\' logins, fees, enquiries, job applications, the calendar, notices, gallery, parents\' words, staff profiles, job openings, contact details and the checklist.'),
@@ -874,10 +955,10 @@
 	}
 
 	async function account() {
-		return [heading(t('My Account'), SchoolModel.loginName(profile.email)), profile.role === 'parent' ? await family.alertsSetting() : null, box(passwordForm()), button(t('Sign Out'), signOut, 'button alt')];
+		return [heading(t('My Account'), SchoolModel.loginName(profile.email)), await family.alertsSetting(), box(passwordForm()), button(t('Sign Out'), signOut, 'button alt')];
 	}
 
-	const tools = { el, box, heading, button, labelled, choices, buildForm, say, confirmed, today, fitPhoto, getData: () => data, getRank: () => RANKS[profile.role] };
+	const tools = { el, box, heading, button, labelled, choices, buildForm, say, confirmed, today, fitPhoto, photoName, saveOnce, getData: () => data, getRank: () => RANKS[profile.role] };
 	const family = window.SchoolFamily(tools);
 	const schoolDay = window.SchoolDay({ ...tools, family });
 
@@ -985,8 +1066,8 @@
 	}
 
 	async function signOut() {
-		// The next person on this phone must not get this family's alerts.
-		if (profile?.role === 'parent') await SchoolAlerts.turnOff(data).catch(() => {});
+		// The next person on this phone must not get this person's alerts.
+		if (profile?.role) await SchoolAlerts.turnOff(data).catch(() => {});
 		await auth.signOut({ scope: 'local' });
 		profile = null;
 		location.hash = '';
@@ -997,9 +1078,12 @@
 	function showMenu(allowed, current) {
 		const link = (screen, text, isCurrent) => el('a', { href: `#${screen.id}`, ...(isCurrent ? { 'aria-current': 'page' } : {}) }, t(text));
 		const groups = [...new Set(allowed.map((screen) => screen.group))];
+		menu.className = groups.length === 1 ? '' : 'is-long';
 		menu.replaceChildren(
 			groups.length === 1 ? '' : el('div', { class: 'menu-groups' }, ...groups.map((group) => link(allowed.find((screen) => screen.group === group), group, group === current.group))),
 			el('div', { class: 'menu-screens' }, ...allowed.filter((screen) => screen.group === current.group).map((screen) => link(screen, screen.title, screen === current))));
+		// On a phone each row of the long menu slides sideways, so the open screen is brought into view.
+		menu.querySelectorAll('[aria-current]').forEach((open) => { open.parentElement.scrollLeft = open.offsetLeft - open.parentElement.offsetLeft - 60; });
 	}
 
 	let latest = 0;
@@ -1041,7 +1125,7 @@
 				button('Try Again', start), ' ', button('Sign Out', signOut, 'button alt small'))));
 			return;
 		}
-		if (profile.role === 'parent') SchoolAlerts.keepUp(data).catch(() => {});
+		SchoolAlerts.keepUp(data).catch(() => {});
 		await showScreen();
 	}
 

@@ -1,5 +1,5 @@
 // Staff screens for the daily work with families: updates, messages, reports, visitors, accounts and logins.
-window.SchoolDay = function ({ el, box, heading, button, labelled, choices, buildForm, say, confirmed, today, fitPhoto, getData, getRank, family }) {
+window.SchoolDay = function ({ el, box, heading, button, labelled, choices, buildForm, say, confirmed, today, fitPhoto, photoName, saveOnce, getData, getRank, family }) {
 	const CLASSES = ['Nursery', 'LKG', 'UKG'].map((name) => [name, name]);
 	const optionsOf = (names) => Object.entries(names);
 	const whatsappLink = (phone, text) => {
@@ -66,8 +66,9 @@ window.SchoolDay = function ({ el, box, heading, button, labelled, choices, buil
 			try {
 				let path = '';
 				if (file.files[0]) {
-					path = `${crypto.randomUUID()}.jpg`;
-					await data.addPhoto(path, await fitPhoto(file.files[0]), 'class-photos');
+					const photo = await fitPhoto(file.files[0]);
+					path = photoName(photo);
+					await data.addPhoto(path, photo, 'class-photos');
 				}
 				const target = { class_name: group.value, student_id: child.value ? Number(child.value) : null };
 				await data.add('updates', { ...target, kind: kind.value, body: body.value.trim(), photo_path: path });
@@ -208,6 +209,10 @@ window.SchoolDay = function ({ el, box, heading, button, labelled, choices, buil
 
 	// ---- Accounts ----
 
+	// What was deleted, and by whom. Nobody can remove these lines in the app.
+	const deletedMoney = (rows) => rows.length ? box(el('h3', {}, 'Deleted'), ...rows.map(({ record, deleted_at, deleted_by }) => el('p', { class: 'hint' },
+		`${SchoolModel.rupees(record.amount)} · ${[record.category || (record.kind === 'payment' ? 'Payment' : 'Fee'), SchoolLanguage.date(record.entry_date), record.paid_to, record.note].filter(Boolean).join(' · ')} · deleted by ${deleted_by || 'unknown'}, ${SchoolLanguage.time(deleted_at)}`))) : null;
+
 	const EXPENSES = ['Salaries', 'Rent', 'Food', 'Learning material', 'Repairs', 'Electricity and water', 'Other'].map((name) => [name, name]);
 
 	async function accounts() {
@@ -224,7 +229,9 @@ window.SchoolDay = function ({ el, box, heading, button, labelled, choices, buil
 			const from = picker.value;
 			const [y, m] = from.split('-').map(Number);
 			const range = `&entry_date=gte.${from}&entry_date=lt.${new Date(y, m, 1).toLocaleDateString('en-CA')}&order=entry_date.desc,id.desc&limit=1000`;
-			const [payments, expenses] = await Promise.all([data.list('fee_entries', `&kind=eq.payment${range}`), data.list('expenses', range)]);
+			const [payments, expenses, deleted] = await Promise.all([data.list('fee_entries', `&kind=eq.payment${range}`), data.list('expenses', range),
+				data.list('deleted_money', '&kind=eq.expense&order=id.desc&limit=20')]);
+			const requestId = crypto.randomUUID();
 			if (picker.value !== from) return;
 			const sum = (rows) => rows.reduce((total, row) => total + Number(row.amount), 0);
 			const [money, spent] = [sum(payments), sum(expenses)];
@@ -240,17 +247,15 @@ window.SchoolDay = function ({ el, box, heading, button, labelled, choices, buil
 					{ name: 'paid_to', label: 'Paid to', max: 100 },
 					{ name: 'note', label: 'Note', max: 200 }
 				], {}, 'Add', async (values) => {
-					await data.add('expenses', values);
-					await showMonth();
-					say('Saved.');
+					await saveOnce('expenses', { ...values, request_id: requestId }, showMonth);
 				})),
 				box(el('h3', {}, 'Money spent this month'), ...(expenses.length ? expenses.map((row) => el('article', { class: 'record' },
-					el('p', {}, el('b', {}, SchoolModel.rupees(row.amount)), ` · ${[row.category, SchoolLanguage.date(row.entry_date), row.paid_to, row.note].filter(Boolean).join(' · ')}`),
+					el('p', {}, el('b', {}, SchoolModel.rupees(row.amount)), ` · ${[row.category, SchoolLanguage.date(row.entry_date), row.paid_to, row.note, row.recorded_by && `written by ${row.recorded_by}`].filter(Boolean).join(' · ')}`),
 					button('Delete', async () => {
 						if (!confirmed('Delete this entry for good?')) return;
 						await data.remove('expenses', 'id', row.id);
 						await showMonth();
-					}, 'button alt small'))) : [el('p', {}, 'Nothing yet.')])));
+					}, 'button alt small'))) : [el('p', {}, 'Nothing yet.')])), deletedMoney(deleted) || '');
 		}
 
 		picker.addEventListener('change', () => showMonth().catch((error) => say(error.message, true)));
@@ -281,9 +286,10 @@ window.SchoolDay = function ({ el, box, heading, button, labelled, choices, buil
 			box(el('h3', {}, `Parents of ${child.full_name}`),
 				el('p', {}, exists ? 'They already have a login. A new password replaces the old one.' : `They will sign in with ${child.phone} and a password, and see only their own children.`),
 				button(exists ? 'Make a New Password' : 'Make a Login', async () => {
-					const { password } = await data.makeLogin({ email: mine, role: 'parent', full_name: child.parent_name, student_id: child.id });
+					const { password } = await data.makeLogin({ email: mine, role: 'parent', full_name: child.parent_name, student_id: child.id, reset: exists });
 					const page = await parentLogin(child, back);
-					page.lastChild.before(newLogin(child.parent_name, child.phone, password));
+					page.lastChild.before(password ? newLogin(child.parent_name, child.phone, password) : box(el('h3', {}, 'Added to their login'),
+						el('p', {}, `${child.phone} already has a login, such as for a brother or sister. It now shows ${child.full_name} too. The password did not change.`)));
 					place.replaceWith(page);
 				}, 'button primary small')),
 			box(el('h3', {}, 'Who can see this child'), ...(logins.length ? logins.map((login) => el('article', { class: 'record' },
@@ -296,5 +302,5 @@ window.SchoolDay = function ({ el, box, heading, button, labelled, choices, buil
 		return place;
 	}
 
-	return { updates, messages, reports, visitors, accounts, parentLogin, newLogin, whatsappLink };
+	return { updates, messages, reports, visitors, accounts, parentLogin, newLogin, whatsappLink, deletedMoney };
 };
