@@ -503,7 +503,7 @@
 						el('h4', {}, row.full_name, el('span', { class: 'tag' }, row.class_name)),
 						el('p', {}, `Fees ${SchoolModel.rupees(row.charged)} · Paid ${SchoolModel.rupees(row.paid)} · `, el('b', {}, due(row) < 0 ? `Paid ${SchoolModel.rupees(-due(row))} extra` : `Due ${SchoolModel.rupees(due(row))}`)),
 						button('Open', async () => showChild(row)), ' ',
-						due(row) > 0 ? el('a', { class: 'button alt small', target: '_blank', rel: 'noopener', href: schoolDay.whatsappLink(row.phone, `Namaste ${row.parent_name}. ${SchoolModel.rupees(due(row))} of the school fees for ${row.full_name} is still to be paid. If you have already paid, please tell us. Thank you, Badami School.`) }, 'Remind on WhatsApp') : null)) : [el('p', {}, 'No students yet. Add them on the Students page.')])));
+						due(row) > 0 ? el('a', { class: 'button alt small', target: '_blank', rel: 'noopener', href: schoolDay.whatsappLink(row.phone, `Namaste ${row.parent_name}. ${SchoolModel.rupees(due(row))} of the school fees for ${row.full_name} is still to be paid. If you have already paid, please tell us. Thank you, Elite Pre-School, Badami.`) }, 'Remind on WhatsApp') : null)) : [el('p', {}, 'No students yet. Add them on the Students page.')])));
 		}
 
 		async function showChild(child) {

@@ -38,7 +38,7 @@ window.SchoolFamily = function ({ el, box, heading, button, labelled, choices, b
 	const line = (name, value) => el('tr', {}, el('td', {}, name), el('td', {}, value));
 
 	const receipt = (child, entry) => el('section', { class: 'box receipt' },
-		el('h3', {}, 'Badami Pre-Primary School'), el('p', {}, `Fee receipt no. ${entry.id}`),
+		el('h3', {}, 'Elite Pre-School, Badami'), el('p', {}, `Fee receipt no. ${entry.id}`),
 		el('table', { class: 'alt' }, el('tbody', {},
 			line('Date', SchoolModel.longDate(`${entry.entry_date}T00:00:00`)), line('Child', `${child.full_name}, ${child.class_name}`), line('Received from', child.parent_name),
 			line('Amount', SchoolModel.rupees(entry.amount)), line('Paid by', entry.method), entry.note ? line('For', entry.note) : '')),
@@ -140,7 +140,7 @@ window.SchoolFamily = function ({ el, box, heading, button, labelled, choices, b
 		]);
 		const due = entries.reduce((sum, entry) => sum + (entry.kind === 'charge' ? 1 : -1) * Number(entry.amount), 0);
 		const upi = settings.upi;
-		const link = `upi://pay?${new URLSearchParams({ pa: upi, pn: 'Badami School', am: due.toFixed(2), cu: 'INR', tn: `Fees ${child.full_name}` }).toString().replaceAll('+', '%20')}`;
+		const link = `upi://pay?${new URLSearchParams({ pa: upi, pn: 'Elite Pre-School', am: due.toFixed(2), cu: 'INR', tn: `Fees ${child.full_name}` }).toString().replaceAll('+', '%20')}`;
 		return [
 			el('div', { class: 'tiles' }, due > 0
 				? el('div', { class: 'tile bad' }, el('strong', {}, SchoolModel.rupees(due)), t('Still to be paid'))
