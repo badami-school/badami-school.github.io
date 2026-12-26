@@ -250,7 +250,7 @@ window.SchoolDay = function ({ el, box, heading, button, labelled, choices, buil
 		el('p', {}, 'Phone number: ', el('b', {}, phone), el('br'), 'Password: ', el('b', { class: 'password' }, password)),
 		el('p', {}, 'Send it now, because it is not shown again.'),
 		el('p', {}, el('a', { class: 'button primary small', target: '_blank', rel: 'noopener', href: whatsappLink(phone,
-			`Badami School\n${appAddress()}\n\nಫೋನ್ ಸಂಖ್ಯೆ / Phone number: ${phone}\nಪಾಸ್‌ವರ್ಡ್ / Password: ${password}`) }, 'Send on WhatsApp')));
+			`Elite Pre-School, Badami\n${appAddress()}\n\nಫೋನ್ ಸಂಖ್ಯೆ / Phone number: ${phone}\nಪಾಸ್‌ವರ್ಡ್ / Password: ${password}`) }, 'Send on WhatsApp')));
 
 	async function parentLogin(child, back) {
 		const data = getData();
