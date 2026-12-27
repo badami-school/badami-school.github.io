@@ -1017,6 +1017,7 @@
 
 	function signInScreen() {
 		SchoolLanguage.allow(true);
+		SchoolAnswers.showFor('signIn');
 		menu.replaceChildren();
 		person.replaceChildren(languageButton(signInScreen));
 		const login = el('input', { type: 'text', name: 'login', required: true, autocomplete: 'username', autocapitalize: 'none' });
@@ -1044,8 +1045,45 @@
 				const { error } = await auth.resetPasswordForEmail(login.value.trim(), { redirectTo: location.origin + location.pathname });
 				if (error) throw error;
 				say('If this email has an account, a link to set a new password is on its way.');
-			}, 'button alt small'))),
+			}, 'button alt small')),
+			window.SCHOOL_WHATSAPP_CODES ? el('p', {}, button(t('Get a code on WhatsApp'), async () => {
+				if (!login.reportValidity()) return;
+				const email = SchoolModel.loginEmail(login.value);
+				if (!/^\d{10}@/.test(email)) {
+					say(t('Type your 10-digit phone number first.'), true);
+					return;
+				}
+				await data.whatsappCode({ email });
+				setKept(keep.checked);
+				codeScreen(email);
+			}, 'button alt small')) : ''),
 			el('p', {}, t('No login yet? Ask the school for one.'))));
+	}
+
+	// The parent types the code that came on WhatsApp.
+	function codeScreen(email) {
+		const code = el('input', { type: 'text', name: 'code', required: true, inputmode: 'numeric', autocomplete: 'one-time-code', pattern: '[0-9 ]{4,11}', maxlength: '11' });
+		const submit = el('button', { type: 'submit', class: 'button primary fit' }, t('Sign In'));
+		const form = el('form', {}, labelled(t('Code from WhatsApp'), code), submit);
+		form.addEventListener('submit', async (event) => {
+			event.preventDefault();
+			submit.disabled = true;
+			try {
+				const { pass } = await data.whatsappCode({ email, code: code.value.replace(/\D/g, '') });
+				const { error } = await auth.verifyOtp({ token_hash: pass, type: 'email' });
+				if (error) throw error;
+				await start();
+			} catch (error) {
+				say(error.status === 403 ? t('This code is wrong or too old.') : error.message, true);
+			}
+			submit.disabled = false;
+		});
+		person.replaceChildren(languageButton(() => codeScreen(email)));
+		view.replaceChildren(el('div', { class: 'narrow' }, heading(t('Code from WhatsApp'), SchoolModel.loginName(email)), box(
+			el('p', {}, t('If this number has a parent login, a code will reach its WhatsApp within a minute.')), form,
+			el('p', {}, t('No code? Sign in with your password, or ask the school.')),
+			el('p', {}, button(t('Back'), signInScreen, 'button alt small')))));
+		code.focus();
 	}
 
 	function passwordForm(done) {
@@ -1070,6 +1108,7 @@
 		if (profile?.role) await SchoolAlerts.turnOff(data).catch(() => {});
 		await auth.signOut({ scope: 'local' });
 		profile = null;
+		SchoolHelper.hide(); // The next person must not see this person's questions.
 		location.hash = '';
 		signInScreen();
 	}
@@ -1092,6 +1131,7 @@
 		const allowed = profile.role === 'parent' ? PARENT_SCREENS : SCREENS.filter((screen) => RANKS[profile.role] >= screen.rank);
 		const screen = allowed.find(({ id }) => `#${id}` === location.hash) || allowed[0];
 		showMenu(allowed, screen);
+		SchoolAnswers.showFor(profile.role === 'parent' ? 'parent' : 'staff', allowed.map(({ id }) => id));
 
 		// Someone can open another screen before this one has loaded. Only the latest is shown.
 		const turn = ++latest;

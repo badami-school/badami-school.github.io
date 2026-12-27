@@ -50,6 +50,9 @@ window.SchoolModel = (function () {
 			// Makes a login or a new password on the server (supabase/functions/make-login).
 			makeLogin: (values) => request('/functions/v1/make-login', { method: 'POST', body: JSON.stringify(values), headers: { 'Content-Type': 'application/json' } }),
 
+			// Asks for a code on WhatsApp, or swaps the code for a pass to sign in with (supabase/functions/whatsapp-code).
+			whatsappCode: (values) => request('/functions/v1/whatsapp-code', { method: 'POST', body: JSON.stringify(values), headers: { 'Content-Type': 'application/json' } }),
+
 			// Phone alerts (supabase/functions/alert-parents).
 			alertKey: () => request('/functions/v1/alert-parents'),
 			saveAlertDevice: (endpoint) => request('/rest/v1/rpc/save_alert_device', { method: 'POST', body: JSON.stringify({ device: endpoint }), headers: { 'Content-Type': 'application/json' } }),
