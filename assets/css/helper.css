@@ -1,0 +1,89 @@
+/* The chat helper of both websites. The colours come from site.css when it names them. */
+
+.helper-button,
+.helper {
+	bottom: 1em;
+	position: fixed;
+	right: 1em;
+	z-index: 9;
+}
+
+.helper button,
+.helper-button {
+	-webkit-appearance: none;
+	appearance: none;
+	border: 0;
+	cursor: pointer;
+	font: inherit;
+	line-height: 1.4;
+}
+
+.helper-button {
+	background: var(--stone, #a94726);
+	border-radius: 2em;
+	box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+	color: #fff;
+	font-size: 0.9em;
+	font-weight: 400;
+	padding: 0.75em 1.2em;
+}
+
+.helper-button .icon { margin-right: 0.5em; }
+
+.helper {
+	background: #fff;
+	border-radius: 12px;
+	box-shadow: 0 4px 24px rgba(0, 0, 0, 0.35);
+	color: var(--ink, #333);
+	display: flex;
+	flex-direction: column;
+	font-size: 0.9rem;
+	max-height: min(34rem, calc(100vh - 5rem));
+	max-height: min(34rem, calc(100dvh - 5rem));
+	overflow: hidden;
+	text-align: left;
+	width: min(23rem, calc(100vw - 2em));
+}
+
+.helper-top {
+	align-items: center;
+	background: var(--stone, #a94726);
+	color: #fff;
+	display: flex;
+	justify-content: space-between;
+	padding: 0.25em 0.25em 0.25em 1em;
+}
+
+.helper-top b { color: inherit; font-weight: 400; }
+.helper .helper-close { background: transparent; color: #fff; font-size: 1.5em; min-height: 2em; min-width: 2em; }
+
+.helper-talk { flex: 1 1 auto; overflow-y: auto; overscroll-behavior: contain; padding: 1em; }
+.helper-talk p { margin: 0; overflow-wrap: anywhere; white-space: pre-line; }
+.helper-talk > div { background: #f3f4f6; border-radius: 10px; margin: 0 1.5em 0.75em 0; padding: 0.7em 0.9em; }
+.helper-talk > .helper-asked { background: #fdf0ec; margin: 0 0 0.75em 1.5em; }
+.helper-talk a { display: inline-block; font-weight: 400; margin-top: 0.6em; }
+.helper-talk a + a { margin-left: 1em; }
+
+.helper-talk > .helper-choices { background: none; display: flex; flex-wrap: wrap; gap: 0.5em; margin-right: 0; padding: 0; }
+.helper .helper-choices button { background: #fff; border: solid 1px var(--stone, #a94726); border-radius: 1.4em; color: var(--stone, #a94726); padding: 0.55em 1em; text-align: left; }
+
+.helper form { border-top: solid 1px #e5e5e5; display: flex; gap: 0.5em; margin: 0; padding: 0.75em; }
+/* 16 pixels, because an iPhone zooms in on smaller fields. */
+.helper form input[type="text"] { flex: 1 1 auto; font-size: 16px; height: 2.8em; min-width: 0; width: auto; }
+.helper form button { background: var(--stone, #a94726); border-radius: 6px; color: #fff; font-weight: 400; padding: 0 1em; }
+
+.helper button:focus-visible,
+.helper-button:focus-visible { outline: 3px solid var(--ink, #333); outline-offset: 2px; }
+.helper .helper-close:focus-visible { outline-color: #fff; outline-offset: -4px; }
+
+/* Leaves room for the save button that stays at the bottom of the page editor. */
+body:has(.save-bar) .helper-button { bottom: 6em; }
+
+/* On a wide screen the language button of the school website is in the same corner, so it goes above. */
+@media screen and (min-width: 841px) {
+	.language-button { bottom: 5em; }
+}
+
+@media print {
+	.helper, .helper-button { display: none !important; }
+}
