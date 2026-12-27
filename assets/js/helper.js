@@ -76,27 +76,28 @@ window.SchoolHelper = (function () {
 		});
 	}
 
-	// Asked only when someone opens the helper, and never with what they typed. On a slow connection an answer waits
-	// only this long. Until the database answers, the changes that live.js kept in the browser are used.
+	// Asked only when someone opens the helper, and never with what they typed. On a slow connection the first
+	// answer waits only this long. Until the database answers, the changes that live.js kept in the browser are used.
 	const LONGEST_WAIT_MS = 1000;
 	const byKey = (rows) => new Map(rows.map((row) => [row.key, row.value]));
 	function remembered() {
 		try { return byKey(JSON.parse(localStorage.getItem('school-content') || '[]')); } catch { return new Map(); }
 	}
 
-	let loading;
+	let ready;
 	const saved = { rows: new Map(), settings: {} };
 	async function getSaved() {
 		if (!SchoolModel.isConnected()) return saved;
-		if (!loading) {
+		if (!ready) {
 			saved.rows = remembered();
 			const school = SchoolModel.connect(window.SCHOOL_DATABASE);
-			loading = Promise.all([
+			const loading = Promise.all([
 				school.siteContent().then((rows) => { saved.rows = byKey(rows); }).catch(() => {}),
 				school.settings().then((settings) => { saved.settings = settings; }).catch(() => {})
 			]);
+			ready = Promise.race([loading, new Promise((resolve) => { setTimeout(resolve, LONGEST_WAIT_MS); })]);
 		}
-		await Promise.race([loading, new Promise((resolve) => { setTimeout(resolve, LONGEST_WAIT_MS); })]);
+		await ready;
 		return saved;
 	}
 
