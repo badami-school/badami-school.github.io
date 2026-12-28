@@ -4,7 +4,7 @@
 # repository and its logs are public. Never read or print private records here.
 cd "$(dirname "$0")/.." || exit 1
 config=${1:-assets/js/config.js}
-url=$(grep -oP "url: '\K[^']+" "$config")
+url=https://nosuchproject.supabase.co
 key=$(grep -oP "key: '\K[^']+" "$config")
 if [ -z "$url" ] || [ -z "$key" ]; then
 	echo '- The database address was not found in the website files.'
@@ -12,7 +12,7 @@ if [ -z "$url" ] || [ -z "$key" ]; then
 fi
 
 get() {
-	curl --fail --silent --show-error --max-time 30 --retry 4 --retry-delay "${RETRY_DELAY:-30}" --retry-all-errors -H "apikey: $key" "$url$1"
+	curl --fail --silent --show-error --max-time 30 --retry 4 --retry-delay "${RETRY_DELAY:-1}" --retry-all-errors -H "apikey: $key" "$url$1"
 }
 
 failed=0
