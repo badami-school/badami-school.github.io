@@ -1,4 +1,127 @@
-/* Site additions on top of the Alpha theme. Hand-written: not generated from assets/sass. */
+/* The look that both websites share. DESIGN.md explains the choices. The colours come from the drawing of Badami
+   at the top of the home page: evening sky, sandstone, lake and sun. */
+:root {
+	--sky: #3d2e5c;
+	--sky-deep: #2b2044;
+	--stone: #a94726;
+	--stone-deep: #8a3619;
+	--lake: #1d6f63;
+	--sun: #f3bd5e;
+	--ink: #33264d;
+	--text: #4b4356;
+	--soft: #675d73;
+	--line: #e3dcea;
+	--tint: #f6f3f9;
+	--bad: #b3261e;
+	--display: "Baloo Tamma 2", "Source Sans Pro", sans-serif;
+	--ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+	--ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+html { -webkit-text-size-adjust: 100%; }
+
+body { background: #fff; }
+
+body, input, select, textarea {
+	color: var(--text);
+	font-size: 17px;
+	font-weight: 400;
+	letter-spacing: 0;
+}
+
+b, strong { color: var(--ink); font-weight: 600; }
+::selection { background: var(--sun); color: var(--sky-deep); }
+
+h1, h2, h3, h4, h5, h6 {
+	color: var(--ink);
+	font-family: var(--display);
+	font-weight: 700;
+	letter-spacing: -0.01em;
+	line-height: 1.2;
+	text-wrap: balance;
+}
+
+h2 { font-size: 2em; }
+h3 { font-size: 1.45em; margin-bottom: 0.4em; }
+h4 { font-size: 1.15em; }
+p, li { text-wrap: pretty; }
+a { text-underline-offset: 0.2em; }
+hr { border-bottom-color: var(--line); border-bottom-width: 1px; margin: 2.25em 0; }
+
+:focus-visible { outline: 3px solid var(--stone); outline-offset: 2px; }
+
+.box { background: #fff; border-radius: 0; box-shadow: none; }
+
+/* Buttons say what happens, and give way a little when they are pressed. */
+input[type="submit"],
+input[type="reset"],
+input[type="button"],
+button.button,
+.button {
+	background-color: var(--sky);
+	border-radius: 10px;
+	color: #fff;
+	font-family: var(--display);
+	font-weight: 600;
+	letter-spacing: 0;
+	padding-top: 0.1em; /* The letters of this font sit a little high. */
+	touch-action: manipulation;
+	transition: transform 160ms var(--ease-out), background-color 160ms ease;
+}
+
+.button:active,
+input[type="submit"]:active { background-color: var(--sky-deep); transform: scale(0.97); }
+
+.button.primary,
+input[type="submit"].primary,
+.button.primary:active { background-color: var(--stone); }
+
+.button.alt { background-color: transparent; box-shadow: inset 0 0 0 1.5px var(--sky); color: var(--sky) !important; }
+.button.alt:active { background-color: var(--tint); }
+
+@media (hover: hover) and (pointer: fine) {
+	.button:hover,
+	input[type="submit"]:hover { background-color: var(--sky-deep); }
+	.button.primary:hover,
+	input[type="submit"].primary:hover { background-color: var(--stone-deep); }
+	.button.alt:hover { background-color: var(--tint); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.button:active,
+	input[type="submit"]:active { transform: none; }
+}
+
+input[type="text"],
+input[type="password"],
+input[type="email"],
+input[type="tel"],
+input[type="number"],
+input[type="date"],
+input[type="file"],
+select,
+textarea {
+	background-color: #fff !important;
+	border: solid 1px #948a9f !important;
+	border-radius: 8px !important;
+}
+
+select {
+	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%233d2e5c' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") !important;
+	background-position: calc(100% - 0.8em) center !important;
+	background-size: 1.3em !important;
+}
+
+input::placeholder,
+textarea::placeholder { color: var(--soft) !important; opacity: 1; }
+
+table tbody tr,
+table.alt tbody tr td { border-color: var(--line); }
+table.alt tbody tr:nth-child(2n + 1) td,
+table tbody tr:nth-child(2n + 1) { background-color: var(--tint); }
+
+.button.small { font-size: 0.95em; height: 2.75em; line-height: 2.75em; }
+.button.fit { font-size: 1.05em; }
 
 /* Cross-fade between pages. Browsers without support just load the page normally. */
 @view-transition {
@@ -15,7 +138,7 @@
 .image img,
 .photo-grid img {
 	height: auto;
-	background-color: #ececec;
+	background-color: var(--tint);
 }
 
 /* The theme styles text, password and email inputs only. */
@@ -24,9 +147,6 @@ input[type="number"] {
 	-webkit-appearance: none;
 	-moz-appearance: textfield;
 	appearance: none;
-	background-color: #f8f8f8;
-	border: solid 1px #e5e5e5;
-	border-radius: 6px;
 	color: inherit;
 	display: block;
 	height: 3em;
@@ -42,8 +162,8 @@ input[type="number"]:invalid {
 
 input[type="tel"]:focus,
 input[type="number"]:focus {
-	border-color: #a94726;
-	box-shadow: 0 0 0 2px #a94726;
+	border-color: var(--stone);
+	box-shadow: 0 0 0 2px var(--stone);
 }
 
 /* Spam trap: people never see it, bots fill it in and Formspree drops the entry. */
@@ -57,17 +177,13 @@ input.form-trap {
 }
 
 .photo-grid img {
-	border-radius: 8px;
-	box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
-	margin-bottom: 15px;
+	border-radius: 14px;
+	display: block;
 	width: 100%;
 }
 
 input[type="date"],
 input[type="file"] {
-	background: #f8f8f8;
-	border: solid 1px #e5e5e5;
-	border-radius: 6px;
 	color: inherit;
 	font: inherit;
 	min-height: 3em;

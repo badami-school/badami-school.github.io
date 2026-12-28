@@ -1,48 +1,325 @@
 /* Styles that only the school website needs. */
 
-.keep-lines { white-space: pre-line; }
-
-.notice-item {
-	background: #fff;
-	border-left: 4px solid #4b5563;
-	border-radius: 0 8px 8px 0;
-	box-shadow: 0 2px 5px rgba(0, 0, 0, 0.05);
-	margin-bottom: 25px;
-	padding: 20px;
+/* Every part of a page runs from edge to edge, and what is in it keeps to the same column. */
+:root {
+	--column: 64rem;
+	--edge: max(1.25rem, calc((100% - var(--column)) / 2));
+	--bar: 3.75rem;
 }
 
-.notice-urgent { border-left-color: #ed4933; }
-.notice-event { border-left-color: #0284c7; }
+html { scroll-padding-top: var(--bar); }
+#page-wrapper { display: flex; flex-direction: column; min-height: 100vh; padding-bottom: 0 !important; padding-top: var(--bar) !important; }
 
-.notice-date {
-	color: #666;
-	font-size: 0.85em;
-	font-weight: bold;
-	letter-spacing: 1px;
-	margin-bottom: 5px;
-	text-transform: uppercase;
+#main {
+	margin: 0 !important;
+	max-width: none;
+	padding: 0;
+	width: 100%;
 }
 
-.notice-title {
-	color: #2c3e50;
-	font-size: 1.25em;
-	font-weight: 800;
-	margin-bottom: 10px;
+/* Top bar */
+#header {
+	background: var(--sky);
+	display: block;
+	height: var(--bar);
+	line-height: var(--bar);
 }
 
-.notice-tag {
-	border-radius: 4px;
-	display: inline-block;
-	font-size: 0.7em;
-	font-weight: bold;
-	margin-left: 10px;
-	padding: 3px 8px;
+#header h1 { font-size: 1.35em; left: var(--edge); letter-spacing: 0; }
+#header h1 a { color: #fff; font-weight: 700; }
+#header nav { font-size: 0.95em; right: calc(var(--edge) + 5.5rem); }
+#header nav > ul > li a { padding: 0 0.7em; }
+#header nav > ul > li a:not(.button) { border-radius: 8px; }
+#header nav a[aria-current] { box-shadow: inset 0 -2px 0 var(--sun); border-radius: 0 !important; }
+
+#header .button {
+	background-color: var(--sun);
+	box-shadow: none;
+	color: var(--sky-deep);
+	height: 2.5rem;
+	line-height: 2.6rem;
 	vertical-align: middle;
 }
 
-.tag-urgent { background: #fee2e2; color: #b91c1c; }
-.tag-event { background: #e0f2fe; color: #0369a1; }
-.tag-info { background: #f3f4f6; color: #4b5563; }
+.language-button {
+	-webkit-appearance: none;
+	appearance: none;
+	background: transparent;
+	border: solid 1px rgba(255, 255, 255, 0.55);
+	border-radius: 8px;
+	color: #fff;
+	cursor: pointer;
+	font-family: var(--display);
+	font-size: 0.95rem;
+	font-weight: 600;
+	height: 2.5rem;
+	line-height: 1;
+	min-width: 4.75rem;
+	padding: 0.2em 0.6em 0;
+	position: fixed;
+	right: max(1.25rem, calc((100vw - var(--column)) / 2));
+	top: 0.625rem;
+	transition: transform 160ms var(--ease-out);
+	z-index: 10001;
+}
+
+.language-button:active { transform: scale(0.97); }
+#header :focus-visible, .language-button:focus-visible, #navButton :focus-visible, #navPanel :focus-visible, #banner :focus-visible, #footer :focus-visible { outline-color: var(--sun); }
+
+/* Below this width the menu opens from the left, over the page. */
+@media screen and (max-width: 1040px) {
+	#header h1 { left: 4rem; }
+	#header nav { display: none; }
+
+	#navButton {
+		display: block;
+		height: var(--bar);
+		left: 0;
+		position: fixed;
+		top: 0;
+		transform: none !important;
+		width: 3.75rem;
+		z-index: 10001;
+	}
+
+	#navButton .toggle { border: 0; display: block; height: 100%; left: 0; position: absolute; top: 0; width: 100%; }
+
+	#navButton .toggle:before {
+		background: linear-gradient(#fff 0 2px, transparent 2px 8px, #fff 8px 10px, transparent 10px 16px, #fff 16px 18px);
+		border-radius: 0;
+		content: "";
+		display: block;
+		height: 18px;
+		left: 1.25rem;
+		position: absolute;
+		top: calc(50% - 9px);
+		width: 22px;
+	}
+
+	#page-wrapper { transform: none !important; }
+
+	#navPanel {
+		background: var(--sky-deep);
+		box-shadow: 0 0 0 100vmax rgba(43, 32, 68, 0);
+		display: block;
+		height: 100%;
+		left: 0;
+		overflow-y: auto;
+		overscroll-behavior: contain;
+		padding: 0.75rem 0;
+		position: fixed;
+		top: 0;
+		transform: translateX(-100%);
+		transition: transform 250ms var(--ease-drawer), box-shadow 250ms ease, visibility 250ms;
+		visibility: hidden;
+		width: min(19rem, 82vw);
+		z-index: 10002;
+	}
+
+	body.navPanel-visible #navPanel {
+		box-shadow: 0 0 0 100vmax rgba(43, 32, 68, 0.6);
+		transform: none;
+		transition-duration: 320ms;
+		visibility: visible;
+	}
+
+	#navPanel .link {
+		border: 0;
+		color: #fff;
+		display: block;
+		font-family: var(--display);
+		font-size: 1.15em;
+		font-weight: 500;
+		height: 3.1rem;
+		line-height: 3.1rem;
+		padding: 0 1.5rem;
+		text-decoration: none;
+	}
+
+	#navPanel .link[aria-current] { color: var(--sun); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+	#navPanel { transition-property: box-shadow, visibility; }
+	.language-button:active { transform: none; }
+}
+
+/* Top of the home page. The shade on the left keeps the words readable on any photo an admin chooses. */
+#banner {
+	background-attachment: scroll;
+	background-color: var(--sky);
+	background-position: top left, center;
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	min-height: min(38rem, 82vh);
+	padding: 3rem var(--edge) 5rem;
+	position: relative;
+	text-align: left;
+}
+
+#banner::before {
+	background: linear-gradient(90deg, rgba(43, 32, 68, 0.8), rgba(43, 32, 68, 0.45) 40%, transparent 62%);
+	content: "";
+	inset: 0;
+	position: absolute;
+}
+
+#banner > * { position: relative; }
+#banner h2 { font-size: clamp(2.2rem, 11vw, 4.25rem); font-weight: 800; line-height: 1.05; margin: 0 0 1rem; }
+#banner p { font-size: 1.3em; line-height: 1.45; margin: 0 0 2rem; max-width: 21em; }
+#banner .actions { margin-bottom: 0; }
+#banner .button { box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.75); min-width: 0; padding: 0 1.4em; }
+#banner .button.primary { background-color: var(--sun); box-shadow: none; color: var(--sky-deep) !important; }
+
+@media screen and (max-width: 736px) {
+	#banner { justify-content: flex-start; min-height: min(38rem, calc(100svh - var(--bar))); padding-bottom: 1.5rem; padding-top: 2rem; }
+	#banner::before { background: linear-gradient(rgba(43, 32, 68, 0.8), rgba(43, 32, 68, 0.55) 38%, transparent 58%); }
+	#banner h2 { margin-bottom: 0.75rem; }
+	#banner p { font-size: 1.15em; }
+	#banner .actions { margin-top: auto; }
+}
+
+@media screen and (max-width: 350px) {
+	#header h1 { font-size: 1.15em; left: 3.5rem; }
+}
+
+/* Buttons in a row stay in a row on a phone, and go below each other only when they do not fit. */
+#main .actions, #banner .actions { flex-direction: row !important; flex-wrap: wrap; gap: 0.75rem; margin-left: 0; width: auto !important; }
+#main .actions li, #banner .actions li { flex: 0 1 auto !important; padding: 0 !important; width: auto !important; }
+#main .actions li > *, #banner .actions li > * { width: auto; }
+#main .button:not(.small), #banner .button { font-size: 1.05em; height: 3rem; line-height: 3.1rem; }
+
+/* Home page */
+.landing #main > section { padding: clamp(3rem, 7vw, 5.5rem) var(--edge); }
+.landing #main h2 { font-size: clamp(1.9rem, 4vw, 2.75rem); margin: 0 0 0.6em; }
+.landing #main p { line-height: 1.6; }
+.landing #main p:last-child { margin-bottom: 0; }
+
+.welcome, .app-news { display: grid; gap: 0.5rem 4rem; }
+.landing #main .welcome p:first-child { font-size: 1.2em; margin-bottom: 1em; }
+
+.landing #main .points {
+	background: var(--tint);
+	display: grid;
+	gap: 2.25rem 4rem;
+}
+
+.point { padding-left: 4.25rem; position: relative; }
+.point .icon { color: var(--stone); left: 0; position: absolute; top: 0.1rem; }
+.point .icon:before { display: block; font-size: 2.1rem; line-height: 1; text-align: center; width: 2.75rem; }
+.point:nth-child(2) .icon { color: var(--lake); }
+.point:nth-child(3) .icon { color: #a5690c; }
+.point:nth-child(4) .icon { color: var(--sky); }
+.point h3 { font-size: 1.4em; margin: 0 0 0.2em; }
+.point p { margin: 0; }
+
+.photo-grid { display: grid; gap: 0.75rem; grid-template-columns: 1fr 1fr; margin-bottom: 1.75rem; }
+.photo-grid img { aspect-ratio: 3 / 2; height: 100%; object-fit: cover; }
+.photo-grid img:first-child { grid-column: 1 / -1; }
+
+.landing #main .app-news { background: var(--lake); color: #fff; }
+.app-news h2, .app-news b { color: #fff; }
+.app-news .button { background-color: #fff; color: var(--lake) !important; margin-top: 0.25rem; }
+.app-news ::selection { background: #fff; }
+
+@media screen and (min-width: 737px) {
+	.welcome, .app-news { grid-template-columns: 5fr 7fr; }
+	.landing #main .points { grid-template-columns: 1fr 1fr; }
+	.photo-grid { gap: 1.25rem; grid-template-columns: 2fr 1fr; }
+	.photo-grid img:first-child { grid-column: 1; grid-row: 1 / 3; }
+}
+
+/* The other pages: a heading on the evening sky, then plain text at a comfortable width. */
+body:not(.landing) #main { --column: 44rem; }
+
+#main > header {
+	background: var(--sky);
+	margin: 0;
+	padding: 2.25rem var(--edge) 5.5rem;
+	position: relative;
+	text-align: left;
+}
+
+/* The sandstone hills of Badami. */
+#main > header::after,
+#footer::before {
+	background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 90' preserveAspectRatio='none'%3E%3Cpath fill='%237c3b3c' d='M0 34 90 22l60 8 70-20 130 6 60 26 120 8 90 26h300l70-22 90-4 60-26 140-14 80 12 80-4v72H0z'/%3E%3Cpath fill='%23a94726' d='M0 58l120-8 70 10 110-4 90 22 160 8h360l110-18 130-2 80-16 120 6 90-8v42H0z'/%3E%3C/svg%3E") center bottom / 100% 100% no-repeat;
+	content: "";
+	height: 3.25rem;
+	inset: auto 0 0;
+	position: absolute;
+}
+
+#main > header h2 { color: #fff; font-size: clamp(2.2rem, 6vw, 3.25rem); font-weight: 800; line-height: 1.1; }
+#main > header p { border: 0; color: #fff; display: block; font-size: 1.15em; margin: 0.4em 0 0; padding: 0; }
+
+#main > .box { margin: 0; overflow: visible; padding: 2.75rem var(--edge) !important; }
+#main > .box:last-child { padding-bottom: 4.5rem !important; }
+#main > .box h3 { font-size: 1.65em; }
+#main > .box > :last-child { margin-bottom: 0; }
+#main ul:not(.actions) { list-style: none; padding-left: 0; }
+#main ul:not(.actions) li { padding: 0 0 0 1.4em; position: relative; }
+#main ul:not(.actions) li + li { margin-top: 0.6em; }
+#main ul:not(.actions) li::before { background: var(--stone); border-radius: 2px; content: ""; height: 0.5em; left: 0; position: absolute; top: 0.6em; width: 0.5em; }
+
+/* Admission happens in this order, so these points have numbers. */
+#main ul.steps { counter-reset: step; }
+#main ul.steps li { counter-increment: step; min-height: 2.2rem; padding: 0.2rem 0 0 3.25rem; }
+#main ul.steps li + li { margin-top: 1rem; }
+
+#main ul.steps li::before {
+	background: var(--sky);
+	border-radius: 50%;
+	color: #fff;
+	content: counter(step);
+	font-family: var(--display);
+	font-weight: 700;
+	height: 2.2rem;
+	line-height: 2.35rem;
+	text-align: center;
+	top: 0;
+	width: 2.2rem;
+}
+
+#main ul.questions li { border-top: solid 1px var(--line); margin: 0; padding: 1em 0; }
+#main ul.questions li:first-child { border-top: 0; padding-top: 0; }
+#main ul.questions li::before { content: none; }
+#main ul.questions b { display: block; font-size: 1.1em; }
+
+#main table.alt tr { background: none; border: 0; }
+#main table.alt { border-collapse: collapse; margin: 0; }
+#main table.alt td { background: none; border: 0; border-top: solid 1px var(--line); padding: 0.8em 0.5em 0.8em 0; }
+#main table.alt tr:first-child td { border-top: 0; }
+#main table.alt td:first-child { color: var(--ink); font-variant-numeric: tabular-nums; font-weight: 600; width: 7.5em; }
+
+/* Bottom of every page */
+#footer {
+	background: var(--sky-deep);
+	color: #fff;
+	margin-top: auto;
+	padding: 2.75rem var(--edge) 2.5rem;
+	position: relative;
+	text-align: left;
+}
+
+#footer::before { bottom: 100%; top: auto; }
+#main { padding-bottom: 3.25rem; }
+#footer a { color: #fff; }
+#footer .copyright { color: #fff; font-size: 0.95em; line-height: 1.6; margin: 0; text-align: left; }
+#footer .copyright li { border: 0; display: inline-block; margin: 0 1.5em 0 0; padding: 0.35em 0; }
+
+.keep-lines { white-space: pre-line; }
+
+.notice-item { border-top: solid 1px var(--line); padding: 1.5em 0; }
+.notice-item:first-child { border-top: 0; padding-top: 0; }
+.notice-item p { margin: 0; }
+.notice-date { color: var(--soft); font-size: 0.95em; }
+.notice-title { color: var(--ink); font-family: var(--display); font-size: 1.4em; font-weight: 700; line-height: 1.3; margin: 0.1em 0 0.3em; }
+.notice-tag { border-radius: 6px; display: inline-block; font-family: "Source Sans Pro", sans-serif; font-size: 0.65em; font-weight: 600; line-height: 1.4; margin-left: 0.4em; padding: 0.15em 0.6em; vertical-align: 0.15em; }
+.tag-urgent { background: #fbe4e1; color: #8f1d17; }
+.tag-event { background: #dcefec; color: #14534a; }
+.tag-info { background: #ece6f3; color: var(--sky); }
 
 .staff-cards {
 	display: grid;
@@ -51,33 +328,28 @@
 	margin-top: 2em;
 }
 
-.staff-card {
-	border: solid 1px #e5e5e5;
-	border-radius: 8px;
-	padding: 1.5em;
-	text-align: center;
-}
-
 .staff-card img,
 .staff-initial {
 	border-radius: 50%;
 	display: block;
 	height: 160px;
-	margin: 0 auto 1em;
+	margin: 0 0 1em;
 	object-fit: cover;
 	width: 160px;
 }
 
 .staff-initial {
-	background: #ececec;
-	color: #666;
+	background: var(--tint);
+	color: var(--sky);
+	font-family: var(--display);
 	font-size: 64px;
+	text-align: center;
 	line-height: 160px;
 	margin-bottom: 16px;
 }
 
 .staff-card p { margin: 0 0 0.5em; }
-.staff-job { font-weight: 400; }
+.staff-job { color: var(--ink); font-weight: 600; }
 
 .contact-list {
 	list-style: none;
@@ -85,7 +357,7 @@
 	padding: 0;
 }
 
-.contact-list li { padding: 0; }
+.contact-list li { font-size: 1.1em; padding: 0.2em 0; }
 
 .gallery,
 .quotes {
@@ -95,10 +367,10 @@
 }
 
 .gallery figure { margin: 0; }
-.gallery img { background: #ececec; border-radius: 8px; display: block; height: auto; width: 100%; }
+.gallery img { background: var(--tint); border-radius: 14px; display: block; height: auto; width: 100%; }
 .gallery figcaption { font-size: 0.9em; padding-top: 0.5em; }
-.quotes blockquote { font-style: normal; margin: 0; }
-.quotes footer { font-weight: 400; padding-top: 0.5em; }
+.quotes blockquote { border: 0; font-size: 1.15em; font-style: normal; margin: 0; padding: 0; }
+.quotes footer { color: var(--soft); font-size: 0.85em; padding-top: 0.5em; }
 
 /* The boxes of these pages wait for the database, so that nothing jumps. live.js shows them, and without it they appear after 3 seconds. */
 @media (scripting: enabled) {
@@ -110,32 +382,7 @@
 	to { visibility: visible; }
 }
 
-.form-note { font-size: 0.9em; margin: 0; }
+.form-note { font-size: 0.95em; margin: 0 0 1em; }
 
 /* Text in Kannada needs a little more height. */
 :lang(kn) h1, :lang(kn) h2, :lang(kn) h3, :lang(kn) h4 { line-height: 1.5; }
-
-.language-button {
-	-webkit-appearance: none;
-	appearance: none;
-	background: #fff;
-	border: 0;
-	border-radius: 6px;
-	box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
-	color: #a94726;
-	cursor: pointer;
-	font: inherit;
-	font-size: 0.85em;
-	font-weight: 400;
-	line-height: 1;
-	padding: 0.7em 1em;
-	position: fixed;
-	right: 0.6em;
-	top: 0.6em;
-	z-index: 10001;
-}
-
-/* On a wide screen the menu is at the top right, so the button goes below. */
-@media screen and (min-width: 841px) {
-	.language-button { bottom: 1em; top: auto; }
-}

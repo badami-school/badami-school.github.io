@@ -1035,7 +1035,7 @@
 			if (error) say(error.message === 'Invalid login credentials' ? t('The phone number, email or password is wrong.') : error.message, true);
 			else await start();
 		});
-		view.replaceChildren(el('div', { class: 'narrow' }, heading(t('Sign In'), t('For parents and staff.')), box(form,
+		view.replaceChildren(el('div', { class: 'narrow' }, el('div', { class: 'welcome-picture' }), heading(t('Sign In'), t('For parents and staff.')), box(form,
 			el('p', {}, button(t('Forgot password?'), async () => {
 				if (!login.reportValidity()) return;
 				if (!login.value.includes('@')) {

@@ -38,7 +38,7 @@
 		// Button.
 			$(
 				'<div id="navButton">' +
-					'<a href="#navPanel" class="toggle"></a>' +
+					'<a href="#navPanel" class="toggle" aria-label="Menu"></a>' +
 				'</div>'
 			)
 				.appendTo($body);
@@ -81,4 +81,4 @@
 
 		}
 
-})(jQuery);
+})(jQuery);
