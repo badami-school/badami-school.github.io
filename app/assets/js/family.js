@@ -49,15 +49,18 @@ window.SchoolFamily = function ({ el, box, heading, button, labelled, choices, b
 
 	const line = (name, value) => el('tr', {}, el('td', {}, name), el('td', {}, value));
 
+	// Receipts and reports are printed, so they say whose they are.
+	const letterhead = () => el('p', {}, el('b', {}, 'Elite Pre-School, Badami'), el('br'), t('Run by Shri Shankari Educational Society'));
+
 	const receipt = (child, entry) => el('section', { class: 'box receipt' },
-		el('h3', {}, 'Elite Pre-School, Badami'), el('p', {}, `Fee receipt no. ${entry.id}`),
+		letterhead(), el('h3', {}, `Fee receipt no. ${entry.id}`),
 		el('table', { class: 'alt' }, el('tbody', {},
 			line('Date', SchoolModel.longDate(`${entry.entry_date}T00:00:00`)), line('Child', `${child.full_name}, ${child.class_name}`), line('Received from', child.parent_name),
 			line('Amount', SchoolModel.rupees(entry.amount)), line('Paid by', entry.method), entry.note ? line('For', entry.note) : '')),
 		el('p', {}, 'Signature: ______________________'));
 
 	const reportCard = (child, report) => el('section', { class: 'box report' },
-		el('h3', {}, `${child.full_name} · ${report.term}`), el('p', {}, child.class_name),
+		letterhead(), el('h3', {}, `${child.full_name} · ${report.term}`), el('p', {}, child.class_name),
 		el('table', { class: 'alt' }, el('tbody', {}, ...Object.entries(AREAS).filter(([area]) => report.levels[area]).map(([area, name]) => line(t(name), t(LEVELS[report.levels[area]]))))),
 		report.note ? el('p', { class: 'keep-lines' }, report.note) : null);
 

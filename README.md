@@ -1,7 +1,26 @@
-# Website of the school in Badami
+# Elite Pre-School, Badami
 
-https://badami-school.github.io is for parents, and `/app/` is where parents and staff sign in.
+The published website and app of **Elite Pre-School**, an English-medium nursery, LKG and UKG in Badami, Karnataka, run by **Shri Shankari Educational Society**.
 
-These files are made by `npm run build` in a private repository. Change them there, not here.
+- Website for parents: https://badami-school.github.io/
+- App for parents and staff: https://badami-school.github.io/app/
+- Version online now: https://badami-school.github.io/version.txt
 
-The one exception is `.github/`, which belongs here: it checks the database every morning. Keep it when you publish.
+These files are made by a build in a private repository. Change them there, not here. Nothing private is in these files: the school's records are in a database that decides what each person may see.
+
+## What belongs here only
+
+| File | What it does |
+|---|---|
+| `.github/workflows/daily-check.yml` | Checks the database every morning, and opens an issue when something is wrong |
+| `.github/workflows/check-files.yml` | Looks for missing files and secret keys in every pull request |
+| `.github/workflows/go-back.yml` | Puts an older version back online |
+| `README.md`, `SECURITY.md`, `.nojekyll` | About this repository |
+
+## Something is wrong after publishing
+
+Open [Go back to an older version](https://github.com/badami-school/badami-school.github.io/actions/workflows/go-back.yml), tap **Run workflow**, and type an earlier version, such as `1.0.0`. `0.9.0` is the one before the first official version. It is back in a few minutes, and saved records are not touched.
+
+## Credits
+
+The design is based on [Alpha by HTML5 UP](https://html5up.net/alpha), under the [Creative Commons Attribution 3.0 license](https://creativecommons.org/licenses/by/3.0/). The name, words and drawings of the school are its own.
