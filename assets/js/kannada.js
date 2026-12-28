@@ -4,6 +4,7 @@
 window.SchoolKannada = (function () {
 	const KANNADA = {
 		// Menu and bottom of every page
+		'Menu': 'ಮೆನು',
 		'Home': 'ಮುಖಪುಟ',
 		'About': 'ನಮ್ಮ ಬಗ್ಗೆ',
 		'Academics': 'ಕಲಿಕೆ',
