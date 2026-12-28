@@ -1,0 +1,73 @@
+# Checks the school's database every morning, which also keeps the free database from pausing.
+# When it fails, it opens an issue for the owner, and GitHub emails them. It closes the issue when all is well again.
+name: Daily database check
+
+on:
+  schedule:
+    - cron: '23 1 * * *' # 6:53 in the morning in India
+  workflow_dispatch:
+  push:
+    paths: ['.github/daily-check.sh', '.github/workflows/daily-check.yml']
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: daily-check
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  TITLE: The school database needs a look
+  ISSUES: repos/${{ github.repository }}/issues?state=open&creator=github-actions%5Bbot%5D
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check the database
+        run: |
+          set -o pipefail
+          .github/daily-check.sh | tee result.txt
+
+      - name: Tell the owner
+        if: failure()
+        run: |
+          {
+            echo 'The daily check found a problem:'
+            echo
+            cat result.txt 2> /dev/null || echo '- The check itself could not run.'
+            echo
+            echo "What to do: open the [database page](https://supabase.com/dashboard/project/yagscjgflummyxyuvhqc). If it says the project is paused, press Restore. This closes by itself after the next good check."
+            echo
+            echo "[Details of this check]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)"
+          } > message.md
+          number=$(gh api "$ISSUES" --jq 'map(select(.title == env.TITLE))[0].number // empty')
+          if [ -n "$number" ]; then
+            gh issue comment "$number" --body-file message.md
+          else
+            gh issue create --title "$TITLE" --assignee hsbiradar87 --body-file message.md
+          fi
+
+      - name: Close the issue when all is well
+        run: |
+          for number in $(gh api "$ISSUES" --jq '.[] | select(.title == env.TITLE).number'); do
+            gh issue close "$number" --comment 'The database answers again.'
+          done
+
+      # GitHub stops scheduled jobs in a public repository after 60 days without a commit.
+      - name: Keep this check switched on
+        if: github.event_name == 'schedule'
+        run: |
+          age=$(( ($(date +%s) - $(git log -1 --format=%ct)) / 86400 ))
+          if [ "$age" -ge 40 ]; then
+            date -u +%F > .github/last-kept-on.txt
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git add .github/last-kept-on.txt
+            git commit -m 'Keep the daily database check switched on'
+            git push
+          fi
