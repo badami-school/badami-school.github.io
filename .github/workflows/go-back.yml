@@ -1,0 +1,63 @@
+# Puts an older version of the website and the app back online, or a newer one again. It finds the last commit
+# on main that published that version, by its version.txt. Only the published files change: the database and
+# .github/ stay as they are.
+name: Go back to an older version
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'The version to show, such as 1.0.0'
+        required: true
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: go-back
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  VERSION: ${{ inputs.version }}
+
+jobs:
+  go-back:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Put the files of that version back
+        run: |
+          wanted=$(echo "$VERSION" | tr -d ' vV')
+          commit=
+          known=
+          while read -r one; do
+            here=$(git show "$one:version.txt" 2> /dev/null | tr -d '[:space:]')
+            case " $known " in *" $here "*) ;; *) known="$known $here" ;; esac
+            if [ -n "$wanted" ] && [ "$here" = "$wanted" ]; then commit=$one; break; fi
+          done < <(git log --first-parent --format=%H)
+          # The version before 1.0.0 had no number yet.
+          if [ "$wanted" = 0.9.0 ]; then commit=667d3b1; fi
+          if [ -z "$commit" ]; then
+            echo "::error::There is no version $VERSION. These exist: 0.9.0$known"
+            exit 1
+          fi
+          mine=(':!.github' ':!README.md' ':!SECURITY.md')
+          git rm -r --quiet -- . "${mine[@]}"
+          git checkout "$commit" -- . "${mine[@]}"
+          if git diff --cached --quiet; then
+            echo "::notice::Version $wanted is online already."
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit --quiet -m "Show version $wanted again"
+          git push --quiet
+          # GitHub does not publish by itself after a push made by a workflow.
+          gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds" > /dev/null
+          echo "::notice::Version $wanted will be online in a few minutes."
