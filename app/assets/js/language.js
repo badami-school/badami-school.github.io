@@ -4,8 +4,6 @@ window.SchoolLanguage = (function () {
 	const KANNADA = {
 		'Sign In': 'ಸೈನ್ ಇನ್',
 		'For parents and staff.': 'ಪೋಷಕರು ಮತ್ತು ಸಿಬ್ಬಂದಿಗಾಗಿ.',
-		'Run by Shri Shankari Educational Society': 'ಶ್ರೀ ಶಂಕರಿ ಶಿಕ್ಷಣ ಸಂಸ್ಥೆ ನಡೆಸುವ ಶಾಲೆ',
-		'Version': 'ಆವೃತ್ತಿ',
 		'Who is signing in?': 'ಯಾರು ಸೈನ್ ಇನ್ ಆಗುತ್ತಿದ್ದೀರಿ?',
 		'Parent': 'ಪೋಷಕರು',
 		'Staff': 'ಸಿಬ್ಬಂದಿ',
@@ -142,10 +140,7 @@ window.SchoolLanguage = (function () {
 		'Tell the Teacher': 'ಶಿಕ್ಷಕರಿಗೆ ತಿಳಿಸಿ',
 		'The teacher can see this.': 'ಶಿಕ್ಷಕರಿಗೆ ಇದು ಕಾಣಿಸುತ್ತದೆ.',
 		'Change': 'ಬದಲಿಸಿ',
-		'Choose one, or write a few words.': 'ಒಂದನ್ನು ಆರಿಸಿ ಅಥವಾ ಕೆಲವು ಪದ ಬರೆಯಿರಿ.',
-		'When you sign in, you agree to the terms of use.': 'ಸೈನ್ ಇನ್ ಆದಾಗ ನೀವು ಬಳಕೆಯ ನಿಯಮಗಳನ್ನು ಒಪ್ಪುತ್ತೀರಿ.',
-		'Terms of Use': 'ಬಳಕೆಯ ನಿಯಮಗಳು',
-		'Privacy': 'ಗೌಪ್ಯತೆ'
+		'Choose one, or write a few words.': 'ಒಂದನ್ನು ಆರಿಸಿ ಅಥವಾ ಕೆಲವು ಪದ ಬರೆಯಿರಿ.'
 	};
 	const REMEMBERED = 'school-language';
 

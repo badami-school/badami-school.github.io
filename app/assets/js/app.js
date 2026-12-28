@@ -691,7 +691,7 @@
 
 	// The page editor. It reads each school page and offers every part marked with data-edit, so a new
 	// part of a page needs no change here.
-	const PAGES = [['index', 'Home'], ['about', 'About'], ['academics', 'Academics'], ['faculty', 'Our Staff'], ['noticeboard', 'Notices'], ['careers', 'Careers'], ['apply', 'Admissions'], ['privacy', 'Privacy'], ['terms', 'Terms of Use'], ['site', 'Every page']];
+	const PAGES = [['index', 'Home'], ['about', 'About'], ['academics', 'Academics'], ['faculty', 'Our Staff'], ['noticeboard', 'Notices'], ['careers', 'Careers'], ['apply', 'Admissions'], ['privacy', 'Privacy'], ['site', 'Every page']];
 	const HINTS = {
 		list: 'Write one point on each line.',
 		table: 'Write one row on each line, with | between the time and the activity.',
@@ -954,11 +954,8 @@
 		];
 	}
 
-	// The pages are on the school website, one folder up. It remembers the same language.
-	const legalLinks = (text) => el('p', { class: 'legal' }, text ? `${text} ` : '', el('a', { href: '../terms.html' }, t('Terms of Use')), ' · ', el('a', { href: '../privacy.html' }, t('Privacy')));
-
 	async function account() {
-		return [heading(t('My Account'), SchoolModel.loginName(profile.email)), await family.alertsSetting(), box(passwordForm()), button(t('Sign Out'), signOut, 'button alt'), legalLinks(), el('p', { class: 'hint version' }, `${t('Version')} ${window.SCHOOL_VERSION}`)];
+		return [heading(t('My Account'), SchoolModel.loginName(profile.email)), await family.alertsSetting(), box(passwordForm()), button(t('Sign Out'), signOut, 'button alt')];
 	}
 
 	const tools = { el, box, heading, button, labelled, choices, buildForm, say, confirmed, today, fitPhoto, photoName, saveOnce, getData: () => data, getRank: () => RANKS[profile.role] };
@@ -1075,7 +1072,7 @@
 			codeScreen(email);
 		}, 'button alt small'));
 		fitRole();
-		view.replaceChildren(el('div', { class: 'narrow' }, el('div', { class: 'welcome-picture' }), heading(t('Sign In'), el('span', {}, t('For parents and staff.'), el('br'), t('Run by Shri Shankari Educational Society'))), box(form,
+		view.replaceChildren(el('div', { class: 'narrow' }, el('div', { class: 'welcome-picture' }), heading(t('Sign In'), t('For parents and staff.')), box(form,
 			el('p', {}, button(t('Forgot password?'), async () => {
 				if (!login.reportValidity()) return;
 				if (!login.value.includes('@')) {
@@ -1087,7 +1084,7 @@
 				say('If this email has an account, a link to set a new password is on its way.');
 			}, 'button alt small')),
 			window.SCHOOL_WHATSAPP_CODES ? codeButton : ''),
-			el('p', {}, t('No login yet? Ask the school for one.')), legalLinks(t('When you sign in, you agree to the terms of use.'))));
+			el('p', {}, t('No login yet? Ask the school for one.'))));
 	}
 
 	// The parent types the code that came on WhatsApp.

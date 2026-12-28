@@ -45,7 +45,6 @@ body { background: var(--tint); }
 #view p > .tag:first-child { margin-left: 0; }
 .narrow { margin: 0 auto; max-width: 28em; }
 .narrow > header { margin-bottom: 1.25em; }
-.narrow > header br { display: inline; }
 
 /* The drawing of Badami welcomes people who sign in. */
 .welcome-picture {
@@ -226,5 +225,3 @@ label.field > span { display: block; color: var(--ink); font-size: 0.95em; font-
 #view .album .box { margin: 0; padding: 1em; }
 .album .update-photo img { width: 100%; }
 [hidden] { display: none !important; }
-
-.legal { font-size: 0.95em; margin-top: 1.25em; }
