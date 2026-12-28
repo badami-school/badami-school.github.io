@@ -1015,16 +1015,41 @@
 		return element;
 	}
 
+	// The choice only changes the words on the sign-in page, and the device remembers it. What someone can
+	// open comes from their role in the database, so a wrong choice does no harm.
+	const CHOSEN = 'school-role';
+	let chosen = 'parent';
+	try { chosen = localStorage.getItem(CHOSEN) || chosen; } catch { /* Storage can be turned off. */ }
+
+	function roleChoice(changed) {
+		const roles = [['parent', t('Parent')], ['staff', t('Staff')], ['principal', t('Principal')], ['ceo', t('CEO')], ['admin', t('Admin')]];
+		const choose = (role) => {
+			chosen = role;
+			try { localStorage.setItem(CHOSEN, role); } catch { /* Storage can be turned off. */ }
+			changed();
+		};
+		return el('fieldset', { class: 'roles' }, el('legend', {}, t('Who is signing in?')), ...roles.map(([role, name]) => el('label', {},
+			el('input', { type: 'radio', name: 'role', value: role, checked: role === chosen, onchange: () => choose(role) }), el('span', {}, name))));
+	}
+
 	function signInScreen() {
 		SchoolLanguage.allow(true);
 		SchoolAnswers.showFor('signIn');
 		menu.replaceChildren();
 		person.replaceChildren(languageButton(signInScreen));
+		const loginLabel = el('span');
 		const login = el('input', { type: 'text', name: 'login', required: true, autocomplete: 'username', autocapitalize: 'none' });
 		const password = el('input', { type: 'password', required: true, autocomplete: 'current-password' });
 		const keep = el('input', { type: 'checkbox', checked: isKept() });
 		const submit = el('button', { type: 'submit', class: 'button primary fit' }, t('Sign In'));
-		const form = el('form', {}, labelled(t('Phone number or email'), login), labelled(t('Password'), password),
+		const codeButton = el('p');
+		// The app makes logins with a phone number. Only the first admin signs in with an email address.
+		const fitRole = () => {
+			loginLabel.textContent = chosen === 'admin' ? t('Email or phone number') : t('Phone number');
+			login.inputMode = chosen === 'admin' ? 'email' : 'tel';
+			codeButton.hidden = chosen !== 'parent';
+		};
+		const form = el('form', {}, roleChoice(fitRole), el('label', { class: 'field' }, loginLabel, login), labelled(t('Password'), password),
 			el('label', { class: 'check' }, keep, t('Keep me signed in. Do not tick this on a shared phone.')), submit);
 		form.addEventListener('submit', async (event) => {
 			event.preventDefault();
@@ -1035,6 +1060,18 @@
 			if (error) say(error.message === 'Invalid login credentials' ? t('The phone number, email or password is wrong.') : error.message, true);
 			else await start();
 		});
+		codeButton.append(button(t('Get a code on WhatsApp'), async () => {
+			if (!login.reportValidity()) return;
+			const email = SchoolModel.loginEmail(login.value);
+			if (!/^\d{10}@/.test(email)) {
+				say(t('Type your 10-digit phone number first.'), true);
+				return;
+			}
+			await data.whatsappCode({ email });
+			setKept(keep.checked);
+			codeScreen(email);
+		}, 'button alt small'));
+		fitRole();
 		view.replaceChildren(el('div', { class: 'narrow' }, el('div', { class: 'welcome-picture' }), heading(t('Sign In'), t('For parents and staff.')), box(form,
 			el('p', {}, button(t('Forgot password?'), async () => {
 				if (!login.reportValidity()) return;
@@ -1046,17 +1083,7 @@
 				if (error) throw error;
 				say('If this email has an account, a link to set a new password is on its way.');
 			}, 'button alt small')),
-			window.SCHOOL_WHATSAPP_CODES ? el('p', {}, button(t('Get a code on WhatsApp'), async () => {
-				if (!login.reportValidity()) return;
-				const email = SchoolModel.loginEmail(login.value);
-				if (!/^\d{10}@/.test(email)) {
-					say(t('Type your 10-digit phone number first.'), true);
-					return;
-				}
-				await data.whatsappCode({ email });
-				setKept(keep.checked);
-				codeScreen(email);
-			}, 'button alt small')) : ''),
+			window.SCHOOL_WHATSAPP_CODES ? codeButton : ''),
 			el('p', {}, t('No login yet? Ask the school for one.'))));
 	}
 

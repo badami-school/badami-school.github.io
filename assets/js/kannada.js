@@ -11,7 +11,7 @@ window.SchoolKannada = (function () {
 		'Our Staff': 'ನಮ್ಮ ಸಿಬ್ಬಂದಿ',
 		'Notices': 'ಸೂಚನಾ ಫಲಕ',
 		'Careers': 'ಉದ್ಯೋಗ',
-		'Parent Login': 'ಪೋಷಕರ ಲಾಗಿನ್',
+		'Login': 'ಲಾಗಿನ್',
 		'Apply Now': 'ಅರ್ಜಿ ಸಲ್ಲಿಸಿ',
 		'Privacy': 'ಗೌಪ್ಯತೆ',
 		'© Elite Pre-School, Badami. Run by Shri Shankari Educational Society.': '© Elite Pre-School, ಬಾದಾಮಿ. ಶ್ರೀ ಶಂಕರಿ ಶಿಕ್ಷಣ ಸಂಸ್ಥೆ ನಡೆಸುತ್ತಿದೆ.',
