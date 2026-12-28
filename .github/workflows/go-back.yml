@@ -51,7 +51,9 @@ jobs:
           git rm -r --quiet -- . "${mine[@]}"
           git checkout "$commit" -- . "${mine[@]}"
           if git diff --cached --quiet; then
-            echo "::notice::Version $wanted is online already."
+            # Publishes the same files again, which also helps when the address of the website has changed.
+            gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds" > /dev/null
+            echo "::notice::Version $wanted is the newest here already. It was published again."
             exit 0
           fi
           git config user.name 'github-actions[bot]'
