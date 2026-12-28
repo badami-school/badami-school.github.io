@@ -18,7 +18,7 @@ concurrency:
 
 env:
   GH_TOKEN: ${{ github.token }}
-  TITLE: "TEST, please ignore: school database alert"
+  TITLE: The school database needs a look
   ISSUES: repos/${{ github.repository }}/issues?state=open&creator=github-actions%5Bbot%5D
 
 jobs:
