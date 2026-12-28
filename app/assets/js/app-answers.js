@@ -22,7 +22,7 @@ window.SchoolAnswers = (function () {
 			top: true,
 			ask: ['What do I write to sign in?', 'ಸೈನ್ ಇನ್ ಆಗಲು ಏನು ಬರೆಯಬೇಕು?'],
 			words: 'phone number|how to sign in|sign in|log in|which number|email|user name|username|ಸೈನ್ ಇನ್|ಫೋನ್ ಸಂಖ್ಯೆ|ಯಾವ ಸಂಖ್ಯೆ|ಇಮೇಲ್',
-			say: ['Write the phone number that you gave the school, and the 10-digit password that the school gave you.', 'ನೀವು ಶಾಲೆಗೆ ಕೊಟ್ಟ ಫೋನ್ ಸಂಖ್ಯೆ ಮತ್ತು ಶಾಲೆ ನಿಮಗೆ ಕೊಟ್ಟ 10 ಅಂಕಿಗಳ ಪಾಸ್‌ವರ್ಡ್ ಬರೆಯಿರಿ.']
+			say: ['First choose who you are, such as Parent or Staff. Then write the phone number that you gave the school, and the 10-digit password that the school gave you.', 'ಮೊದಲು ನೀವು ಯಾರೆಂದು ಆಯ್ಕೆ ಮಾಡಿ, ಉದಾಹರಣೆಗೆ ಪೋಷಕರು ಅಥವಾ ಸಿಬ್ಬಂದಿ. ನಂತರ ನೀವು ಶಾಲೆಗೆ ಕೊಟ್ಟ ಫೋನ್ ಸಂಖ್ಯೆ ಮತ್ತು ಶಾಲೆ ನಿಮಗೆ ಕೊಟ್ಟ 10 ಅಂಕಿಗಳ ಪಾಸ್‌ವರ್ಡ್ ಬರೆಯಿರಿ.']
 		},
 		{
 			top: true,
