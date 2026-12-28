@@ -168,6 +168,7 @@ html { scroll-padding-top: var(--bar); }
 #banner > * { position: relative; }
 #banner h2 { font-size: clamp(2.2rem, 11vw, 4.25rem); font-weight: 800; line-height: 1.05; margin: 0 0 1rem; }
 #banner p { font-size: 1.3em; line-height: 1.45; margin: 0 0 2rem; max-width: 21em; }
+#banner .society { font-size: 1.05em; font-weight: 600; margin-top: -1.25rem; }
 #banner .actions { margin-bottom: 0; }
 #banner .button { box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.75); min-width: 0; padding: 0 1.4em; }
 #banner .button.primary { background-color: var(--sun); box-shadow: none; color: var(--sky-deep) !important; }

@@ -1,7 +1,7 @@
 {
 	"name": "Elite Pre-School",
 	"short_name": "Elite Pre-School",
-	"description": "For the parents and staff of the school.",
+	"description": "For the parents and staff of Elite Pre-School, Badami, run by Shri Shankari Educational Society.",
 	"start_url": "./",
 	"scope": "./",
 	"display": "standalone",
