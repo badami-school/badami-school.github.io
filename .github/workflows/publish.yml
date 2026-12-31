@@ -19,7 +19,7 @@ concurrency:
   group: publish
 
 env:
-  CODE: hsbiradar87/Starting_NurserySchool
+  CODE: hsbiradar87/ElitePreschool
   TITLE: The newest change could not be published
   ISSUES: repos/${{ github.repository }}/issues?state=open&creator=github-actions%5Bbot%5D
 
