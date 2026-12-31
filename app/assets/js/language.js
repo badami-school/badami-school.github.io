@@ -144,6 +144,7 @@ window.SchoolLanguage = (function () {
 		'Change': 'ಬದಲಿಸಿ',
 		'Choose one, or write a few words.': 'ಒಂದನ್ನು ಆರಿಸಿ ಅಥವಾ ಕೆಲವು ಪದ ಬರೆಯಿರಿ.',
 		'When you sign in, you agree to the terms of use.': 'ಸೈನ್ ಇನ್ ಆದಾಗ ನೀವು ಬಳಕೆಯ ನಿಯಮಗಳನ್ನು ಒಪ್ಪುತ್ತೀರಿ.',
+		'Go to the school website': 'ಶಾಲೆಯ ವೆಬ್‌ಸೈಟ್‌ಗೆ ಹೋಗಿ',
 		'Terms of Use': 'ಬಳಕೆಯ ನಿಯಮಗಳು',
 		'Privacy': 'ಗೌಪ್ಯತೆ'
 	};

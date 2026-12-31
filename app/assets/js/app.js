@@ -957,8 +957,10 @@
 	// The pages are on the school website, one folder up. It remembers the same language.
 	const legalLinks = (text) => el('p', { class: 'legal' }, text ? `${text} ` : '', el('a', { href: '../terms.html' }, t('Terms of Use')), ' · ', el('a', { href: '../privacy.html' }, t('Privacy')));
 
+	const websiteLink = () => el('p', {}, el('a', { class: 'website-link', href: '../index.html' }, t('Go to the school website')));
+
 	async function account() {
-		return [heading(t('My Account'), SchoolModel.loginName(profile.email)), await family.alertsSetting(), box(passwordForm()), button(t('Sign Out'), signOut, 'button alt'), legalLinks(), el('p', { class: 'hint version' }, `${t('Version')} ${window.SCHOOL_VERSION}`)];
+		return [heading(t('My Account'), SchoolModel.loginName(profile.email)), await family.alertsSetting(), box(passwordForm()), button(t('Sign Out'), signOut, 'button alt'), websiteLink(), legalLinks(), el('p', { class: 'hint version' }, `${t('Version')} ${window.SCHOOL_VERSION}`)];
 	}
 
 	const tools = { el, box, heading, button, labelled, choices, buildForm, say, confirmed, today, fitPhoto, photoName, saveOnce, getData: () => data, getRank: () => RANKS[profile.role] };
@@ -1075,7 +1077,7 @@
 			codeScreen(email);
 		}, 'button alt small'));
 		fitRole();
-		view.replaceChildren(el('div', { class: 'narrow' }, el('div', { class: 'welcome-picture' }), heading(t('Sign In'), el('span', {}, t('For parents and staff.'), el('br'), t('Run by Shri Shankari Educational Society'))), box(form,
+		view.replaceChildren(el('div', { class: 'narrow' }, el('div', { class: 'welcome-picture' }), heading(t('Sign In'), el('span', {}, t('For parents and staff.'), el('br'), t('Run by Shri Shankari Educational Society'))), websiteLink(), box(form,
 			el('p', {}, button(t('Forgot password?'), async () => {
 				if (!login.reportValidity()) return;
 				if (!login.value.includes('@')) {
