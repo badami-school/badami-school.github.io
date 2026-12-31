@@ -103,6 +103,12 @@ window.SchoolHelper = (function () {
 
 	// ---- The chat ----
 
+	// The answers are typed out, which is easier to follow. A tap shows the rest at once, and people who
+	// turned off animations on their phone get the whole answer straight away.
+	const THINKING_MS = 350;
+	const WORD_MS = 45;
+	const TYPING_MS = 1400;
+
 	function make(tag, className, ...children) {
 		const element = document.createElement(tag);
 		if (className) element.className = className;
@@ -136,15 +142,62 @@ window.SchoolHelper = (function () {
 		shown = now;
 		const t = (pair) => pair[isKannada ? 1 : 0];
 		const talk = make('div', 'helper-talk');
-		talk.setAttribute('role', 'log');
+		const isStill = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+		// A screen reader hears each answer once and whole from here, and not word by word.
+		const read = make('p', 'helper-read');
+		read.setAttribute('role', 'status');
 		const told = new Set();
 
+		// Each question and its answer are one turn. The newest turn is at least as high as the chat (helper.css), so its
+		// question moves to the top once, and nothing moves again while the answer grows below it.
+		let turn = null;
+		let finish = () => {}; // Shows the rest of the answer that is being typed.
+
 		function add(element) {
-			talk.append(element);
+			turn.append(element);
 			return element;
 		}
 
-		const scrollTo = (element) => { talk.scrollTop = element.offsetTop - talk.offsetTop - 8; };
+		function startTurn(question) {
+			finish();
+			talk.querySelectorAll('.helper-choices').forEach((old) => old.remove()); // Only the newest questions can be tapped.
+			turn = make('div', 'helper-turn', make('div', 'helper-asked', make('p', '', question)), make('div', 'helper-dots', make('i'), make('i'), make('i')));
+			talk.append(turn);
+			talk.scrollTo({ top: turn.offsetTop, behavior: isStill() ? 'instant' : 'smooth' });
+			return turn;
+		}
+
+		const pause = (time) => new Promise((resolve) => { setTimeout(resolve, isStill() ? 0 : time); });
+
+		// Shows a text word by word. A long one goes faster, so that nobody waits longer than TYPING_MS.
+		function type(place, text) {
+			if (isStill()) {
+				place.textContent = text;
+				return Promise.resolve();
+			}
+			const words = text.split(/(?<=\s)/);
+			const time = Math.min(TYPING_MS, words.length * WORD_MS);
+			return new Promise((resolve) => {
+				const start = performance.now();
+				let isDone = false;
+				finish = () => {
+					if (isDone) return;
+					isDone = true;
+					place.textContent = text;
+					resolve();
+				};
+				(function step() {
+					if (isDone) return;
+					const count = Math.ceil(words.length * (performance.now() - start) / time);
+					if (count >= words.length) {
+						finish();
+						return;
+					}
+					place.textContent = words.slice(0, count).join('');
+					requestAnimationFrame(step);
+				})();
+			});
+		}
 
 		function link(href, text) {
 			const element = make('a', '', text);
@@ -158,44 +211,55 @@ window.SchoolHelper = (function () {
 		}
 
 		const choices = (list) => {
-			if (list.length) add(make('div', 'helper-choices', ...list.map((answer) => makeButton('', t(answer.ask), () => tell(answer, true)))));
+			if (list.length) add(make('div', 'helper-choices', ...list.map((answer) => makeButton('', t(answer.ask), () => {
+				panel.focus({ preventScroll: true }); // The tapped button goes away.
+				reply(t(answer.ask), () => [answer]);
+			}))));
 		};
-		const suggest = (count) => choices(answers.filter((answer) => answer.top && !told.has(answer)).slice(0, count));
+		// Questions that were not asked yet come first.
+		function suggest(count, current = null) {
+			const others = answers.filter((answer) => answer.top && answer !== current);
+			choices([...others.filter((answer) => !told.has(answer)), ...others.filter((answer) => told.has(answer))].slice(0, count));
+		}
 
-		async function tell(answer, isTapped = false) {
-			const start = isTapped ? add(make('div', 'helper-asked', make('p', '', t(answer.ask)))) : talk.lastElementChild;
-			told.add(answer);
-			const { rows, settings } = await getSaved();
-			const changed = (answer.from || []).filter((name) => rows.get(name)).map((name) => plain(rows.get(name)));
-			const isClosed = screens && answer.go?.[0].startsWith('#') && !screens.includes(answer.go[0].slice(1));
-			const bubble = make('div', '', make('p', '', isClosed ? t(notAllowed) : changed.join('\n') || t(answer.say)));
-			if (answer.go && !isClosed) bubble.append(link(answer.go[0], t(answer.go.slice(1))));
-			if (answer.contact) {
+		// Answers a question. "search" gives the answers that fit, after the school's own changes are known.
+		async function reply(question, search) {
+			const mine = startTurn(question);
+			const [{ rows, settings }] = await Promise.all([getSaved(), pause(THINKING_MS)]);
+			mine.querySelector('.helper-dots').remove();
+			const found = search(rows);
+			const answer = found.length > 1 ? null : found[0] || unknown;
+			const isClosed = answer && screens && answer.go?.[0].startsWith('#') && !screens.includes(answer.go[0].slice(1));
+			const changed = (answer?.from || []).filter((name) => rows.get(name)).map((name) => plain(rows.get(name)));
+			let text = t(TEXTS.which);
+			if (answer) text = isClosed ? t(notAllowed) : changed.join('\n') || t(answer.say);
+
+			const words = make('p');
+			const bubble = make('div', 'helper-answer', words);
+			mine.append(bubble);
+			read.textContent = text;
+			if (mine === turn) await type(words, text);
+			else words.textContent = text; // Another question was asked meanwhile.
+
+			if (answer?.go && !isClosed) bubble.append(link(answer.go[0], t(answer.go.slice(1))));
+			if (answer?.contact) {
 				const { phone, whatsapp } = settings;
 				if (phone) bubble.append(link(`tel:${phone.replace(/[^\d+]/g, '')}`, `${t(TEXTS.call)}: ${phone}`));
 				if (whatsapp) bubble.append(link(`https://wa.me/${whatsapp}`, t(TEXTS.whatsapp)));
 			}
-			add(bubble);
-			suggest(answer === unknown ? 4 : 2);
-			scrollTo(start || bubble);
+			if (answer) told.add(answer);
+			if (mine !== turn) return;
+			if (answer) suggest(answer === unknown ? 4 : 3, answer);
+			else choices(found);
 		}
 
-		async function ask(question) {
-			const asked = add(make('div', 'helper-asked', make('p', '', question)));
-			scrollTo(asked);
-			const { rows } = await getSaved();
-			const found = find(question, screens ? answers : [...addedAnswers(rows), ...answers]);
-			if (found.length > 1) {
-				add(make('div', '', make('p', '', t(TEXTS.which))));
-				choices(found);
-				scrollTo(asked);
-			} else await tell(found[0] || unknown);
-		}
+		const ask = (question) => reply(question, (rows) => find(question, screens ? answers : [...addedAnswers(rows), ...answers]));
 
 		function open() {
 			getSaved();
-			if (!talk.childElementCount) {
-				add(make('div', '', make('p', '', t(TEXTS.hello))));
+			if (!turn) {
+				turn = make('div', 'helper-turn', make('div', 'helper-answer', make('p', '', t(TEXTS.hello))));
+				talk.append(turn);
 				suggest(5);
 			}
 			button.hidden = true;
@@ -224,12 +288,16 @@ window.SchoolHelper = (function () {
 			event.preventDefault();
 			const question = field.value.trim();
 			field.value = '';
-			if (question) ask(question);
+			if (!question) return;
+			// The keyboard of a phone would cover the chat, so it goes away and the whole answer can be seen.
+			if (matchMedia('(pointer: coarse)').matches) panel.focus({ preventScroll: true });
+			ask(question);
 		});
 
 		const cross = makeButton('helper-close', '×', close);
 		cross.setAttribute('aria-label', t(TEXTS.close));
-		panel = make('section', 'helper', make('div', 'helper-top', make('b', '', t(TEXTS.title)), cross), talk, form);
+		panel = make('section', 'helper', make('div', 'helper-top', make('b', '', t(TEXTS.title)), cross), talk, read, form);
+		talk.addEventListener('click', () => finish());
 		panel.hidden = true;
 		panel.tabIndex = -1;
 		panel.setAttribute('role', 'dialog');
