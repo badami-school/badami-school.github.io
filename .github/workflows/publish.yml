@@ -1,0 +1,207 @@
+# Publishes the newest change by itself: it takes main of the private code repository, runs every test, builds
+# the website and the app with the next version number, puts them online here, and checks that they arrived.
+# When anything fails, nothing is published and the owner gets an issue, which GitHub sends as an email.
+#
+# It runs here and not in the private repository, because GitHub's runners are free for a public one.
+# It needs one secret, CODE_READ_KEY: a key that can only read the code. Without it, nothing happens.
+# This log is public, so it never prints the code or the output of a test.
+name: Publish the newest version
+
+on:
+  schedule:
+    - cron: '7,37 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish
+
+env:
+  CODE: hsbiradar87/Starting_NurserySchool
+  TITLE: The newest change could not be published
+  ISSUES: repos/${{ github.repository }}/issues?state=open&creator=github-actions%5Bbot%5D
+
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: read
+    outputs:
+      change: ${{ steps.look.outputs.change }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: look
+        name: Look for a new change
+        env:
+          KEY: ${{ secrets.CODE_READ_KEY }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -z "$KEY" ]; then echo '::notice::Automatic publishing is not switched on yet: the secret CODE_READ_KEY is missing.'; exit 0; fi
+          export GIT_TERMINAL_PROMPT=0
+          answer=$(git -c "http.extraheader=Authorization: Basic $(printf 'x-access-token:%s' "$KEY" | base64 -w0)" ls-remote "https://github.com/$CODE.git" refs/heads/main 2> /dev/null || true)
+          change=${answer%%[[:space:]]*}
+          if [ -z "$change" ]; then echo '::error::The code could not be read. The key in CODE_READ_KEY may be old.'; exit 1; fi
+          if [ "$change" = "$(cat .github/last-published.txt 2> /dev/null)" ]; then echo 'Nothing new.'; exit 0; fi
+          # A change that failed is not tried again every half hour. "Run workflow" tries it again.
+          if [ "$GITHUB_EVENT_NAME" = schedule ] && gh api "$ISSUES" --jq '.[] | select(.title == env.TITLE).body' | grep -q "$change"; then
+            echo 'The newest change failed before, and nothing newer has arrived.'
+            exit 0
+          fi
+          echo "change=$change" >> "$GITHUB_OUTPUT"
+
+  test:
+    needs: look
+    if: needs.look.outputs.change
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      version: ${{ steps.build.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          repository: ${{ env.CODE }}
+          ref: ${{ needs.look.outputs.change }}
+          token: ${{ secrets.CODE_READ_KEY }}
+          path: code
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          path: site
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Get the test tools
+        working-directory: code
+        run: npm ci && npx playwright install --with-deps --only-shell chromium
+
+      - name: Test the website and the app
+        working-directory: code
+        run: |
+          npm test > "$RUNNER_TEMP/tests.txt" 2>&1 || {
+            echo '::error::A test failed. Nothing is published.'
+            grep -E '^not ok' "$RUNNER_TEMP/tests.txt" || echo 'The tests could not run.'
+            exit 1
+          }
+          grep -E '^# (pass|fail)' "$RUNNER_TEMP/tests.txt"
+
+      - name: Test who can see what in the database
+        working-directory: code
+        run: |
+          supabase/tests/run.sh > "$RUNNER_TEMP/database.txt" 2>&1 || {
+            echo '::error::A test of the database rules failed. Nothing is published.'
+            exit 1
+          }
+          echo 'The database rules are right.'
+
+      - name: Check that the live database is ready for this change
+        working-directory: code
+        run: node supabase/live.js
+
+      - name: Build the next version
+        id: build
+        run: |
+          node code/publish.js site > "$RUNNER_TEMP/build.txt"
+          cd site
+          if [ -z "$(git status --porcelain)" ]; then echo 'The pages are the same, so there is no new version.'; exit 0; fi
+          .github/check-files.sh
+          echo "version=$(cat version.txt)" >> "$GITHUB_OUTPUT"
+          tar -cf "$RUNNER_TEMP/site.tar" --exclude=./.git --exclude=./.github --exclude=./.nojekyll --exclude=./README.md --exclude=./SECURITY.md .
+      - if: steps.build.outputs.version
+        uses: actions/upload-artifact@v7
+        with:
+          name: site
+          path: ${{ runner.temp }}/site.tar
+          retention-days: 1
+
+  publish:
+    needs: [look, test]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      pages: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.test.outputs.version }}
+      CHANGE: ${{ needs.look.outputs.change }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - if: env.VERSION
+        uses: actions/download-artifact@v8
+        with:
+          name: site
+          path: ${{ runner.temp }}
+      - name: Put it online
+        run: |
+          if [ -n "$VERSION" ]; then
+            git rm -r --quiet -- . ':!.github' ':!.nojekyll' ':!README.md' ':!SECURITY.md'
+            tar -xf "$RUNNER_TEMP/site.tar"
+            .github/check-files.sh
+          fi
+          echo "$CHANGE" > .github/last-published.txt
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          message='Note the newest change, which leaves the pages as they are'
+          if [ -n "$VERSION" ]; then message="Publish version $VERSION"; fi
+          git commit --quiet -m "$message"
+          git push --quiet
+          # GitHub does not publish by itself after a push made by a workflow.
+          if [ -n "$VERSION" ]; then gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds" > /dev/null; fi
+      - name: Check that it arrived
+        if: env.VERSION
+        run: |
+          for try in $(seq 40); do
+            online=$(curl --silent --max-time 10 "https://${GITHUB_REPOSITORY#*/}/version.txt?$RANDOM" || true)
+            if [ "$online" = "$VERSION" ]; then echo "::notice::Version $VERSION is online."; exit 0; fi
+            sleep 15
+          done
+          echo "::error::Version $VERSION was published, but it is not online after ten minutes."
+          exit 1
+
+  tell:
+    needs: [look, test, publish]
+    if: always() && (failure() || needs.publish.result == 'success')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      CHANGE: ${{ needs.look.outputs.change }}
+      GOOD: ${{ needs.publish.result == 'success' }}
+      RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - name: Tell the owner, or close the issue
+        run: |
+          number=$(gh api "$ISSUES" --jq 'map(select(.title == env.TITLE))[0].number // empty')
+          if [ "$GOOD" = true ]; then
+            if [ -n "$number" ]; then gh issue close "$number" --comment 'The newest change is published.'; fi
+            exit 0
+          fi
+          {
+            echo 'Something went wrong while publishing the newest change. The version before it normally stays online.'
+            echo
+            echo "[What went wrong]($RUN)"
+            echo
+            echo 'What to do: send this link to Claude. This closes by itself when a change is published again.'
+            echo
+            echo "Change: ${CHANGE:-the code could not be read}"
+          } > message.md
+          if [ -n "$number" ]; then
+            gh api "repos/$GH_REPO/issues/$number" --jq .body | grep -q "Change: ${CHANGE:-the}" && exit 0
+            gh issue edit "$number" --body-file message.md
+            gh issue comment "$number" --body "A newer change failed too: $RUN"
+          else
+            gh issue create --title "$TITLE" --assignee hsbiradar87 --body-file message.md
+          fi
