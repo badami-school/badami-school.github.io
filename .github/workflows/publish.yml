@@ -2,6 +2,8 @@
 # the website and the app with the next version number, puts them online here, and checks that they arrived.
 # When anything fails, nothing is published and the owner gets an issue, which GitHub sends as an email.
 #
+# Claude starts it after merging. The timer is for when nobody does, and GitHub runs timers only when it has room.
+#
 # It runs here and not in the private repository, because GitHub's runners are free for a public one.
 # It needs one secret, CODE_READ_KEY: a key that can only read the code. Without it, nothing happens.
 # This log is public, so it never prints the code or the output of a test.
@@ -84,12 +86,13 @@ jobs:
       - name: Test the website and the app
         working-directory: code
         run: |
-          npm test > "$RUNNER_TEMP/tests.txt" 2>&1 || {
+          node build.js > /dev/null
+          node --test --test-reporter=tap tests/*.test.js > "$RUNNER_TEMP/tests.txt" 2>&1 || {
             echo '::error::A test failed. Nothing is published.'
             grep -E '^not ok' "$RUNNER_TEMP/tests.txt" || echo 'The tests could not run.'
             exit 1
           }
-          grep -E '^# (pass|fail)' "$RUNNER_TEMP/tests.txt"
+          grep -E '^# (pass|fail) ' "$RUNNER_TEMP/tests.txt"
 
       - name: Test who can see what in the database
         working-directory: code
