@@ -95,6 +95,24 @@ label.field { display: block; margin: 0 0 1em; }
 label.field > span { display: block; color: var(--ink); font-size: 0.95em; font-weight: 600; margin-bottom: 0.25em; }
 .controls label.field { margin: 0; }
 
+/* One line for each login on the People page, which opens when tapped. */
+.person { border-top: solid 1px var(--line); }
+.person > summary, .all-parents > summary { cursor: pointer; list-style: none; min-height: 44px; padding: 0.75em 2em 0.75em 0; position: relative; }
+.person > summary::-webkit-details-marker, .all-parents > summary::-webkit-details-marker { display: none; }
+.person > summary::after, .all-parents > summary::after { border: solid var(--sky); border-width: 0 2px 2px 0; content: ""; height: 0.5em; position: absolute; right: 0.5em; top: 1.2em; transform: rotate(45deg); width: 0.5em; }
+.person[open] > summary::after, .all-parents[open] > summary::after { transform: rotate(-135deg); }
+.person > summary:focus-visible, .all-parents > summary:focus-visible { outline: 3px solid var(--stone); outline-offset: 2px; }
+#view .person > summary .hint { display: block; margin: 0; overflow-wrap: anywhere; }
+/* What a <details> shows does not inherit this from the page, and fields would stick out. */
+.person > *, .all-parents > * { box-sizing: border-box; }
+.person-name { display: block; overflow-wrap: anywhere; }
+.person-name b { font-family: var(--display); font-size: 1.15em; }
+.person > .controls:last-child, .person > .hint:last-child { padding-bottom: 1.25em; }
+#view .person > .hint { margin: 0.75em 0 0; }
+.all-parents > summary { color: var(--ink); font-weight: 600; }
+.button.danger { background-color: transparent; box-shadow: inset 0 0 0 1.5px var(--bad); color: var(--bad) !important; }
+.button.danger:hover, .button.danger:active { background-color: #fbe4e1; }
+
 /* Who is signing in. The round button itself is hidden, and its whole label is the thing to tap. */
 .roles { border: 0; display: flex; flex-wrap: wrap; gap: 0.5em; margin: 0 0 1.25em; min-width: 0; }
 .roles legend { color: var(--ink); font-size: 0.95em; font-weight: 600; margin-bottom: 0.4em; }
