@@ -22,7 +22,7 @@ window.SchoolAnswers = (function () {
 			top: true,
 			ask: ['What do I write to sign in?', 'ಸೈನ್ ಇನ್ ಆಗಲು ಏನು ಬರೆಯಬೇಕು?'],
 			words: 'phone number|how to sign in|sign in|log in|which number|email|user name|username|ಸೈನ್ ಇನ್|ಫೋನ್ ಸಂಖ್ಯೆ|ಯಾವ ಸಂಖ್ಯೆ|ಇಮೇಲ್',
-			say: ['First choose who you are, such as Parent or Staff. Then write the phone number that you gave the school, and the 10-digit password that the school gave you.', 'ಮೊದಲು ನೀವು ಯಾರೆಂದು ಆಯ್ಕೆ ಮಾಡಿ, ಉದಾಹರಣೆಗೆ ಪೋಷಕರು ಅಥವಾ ಸಿಬ್ಬಂದಿ. ನಂತರ ನೀವು ಶಾಲೆಗೆ ಕೊಟ್ಟ ಫೋನ್ ಸಂಖ್ಯೆ ಮತ್ತು ಶಾಲೆ ನಿಮಗೆ ಕೊಟ್ಟ 10 ಅಂಕಿಗಳ ಪಾಸ್‌ವರ್ಡ್ ಬರೆಯಿರಿ.']
+			say: ['First choose who you are, such as Parent or Staff. Then write the phone number that you gave the school, and the password that the school gave you.', 'ಮೊದಲು ನೀವು ಯಾರೆಂದು ಆಯ್ಕೆ ಮಾಡಿ, ಉದಾಹರಣೆಗೆ ಪೋಷಕರು ಅಥವಾ ಸಿಬ್ಬಂದಿ. ನಂತರ ನೀವು ಶಾಲೆಗೆ ಕೊಟ್ಟ ಫೋನ್ ಸಂಖ್ಯೆ ಮತ್ತು ಶಾಲೆ ನಿಮಗೆ ಕೊಟ್ಟ ಪಾಸ್‌ವರ್ಡ್ ಬರೆಯಿರಿ.']
 		},
 		{
 			top: true,
@@ -141,7 +141,7 @@ window.SchoolAnswers = (function () {
 		staff('reports', 'Progress Reports', 'How do I write a report?', 'report|progress|marks|level|term', 'Choose the child and tap Add Report. There are three levels and no marks.'),
 		staff('visitors', 'Visitors', 'How do I note a visitor?', 'visitor|guest|gate', 'Write down everyone who enters the school, and tap Has Left when they go.'),
 		staff('students', 'Students', 'How do I add a student?', 'student|add student|new child|add child|admit|delete child|class change|allergy|consent', 'Tap Add Student. When the family filled in the form on the website, open Enquiries and tap Admit, so that you need not type it again.', { top: true }),
-		staff('students', 'Students', 'How do I make a login for a parent?', 'parent login|parents login|login for parent|parent password|make login|stop access', 'Open the child and tap Parents\' Login, then Make a Login. The password shows only once, so send it at once. A forgotten password is replaced the same way.', { top: true }),
+		staff('students', 'Students', 'How do I make a login for a parent?', 'parent login|parents login|login for parent|parent password|make login|stop access', 'Open the child and tap Parents\' Login, then Make a Login. Type a password, or leave it empty for an automatic one. The password shows only once, so send it at once. A forgotten password is replaced the same way.', { top: true }),
 		staff('enquiries', 'Enquiries', 'Where are the admission forms?', 'enquiry|enquiries|admission|waitlist|application form|website form', 'Every form that a family sends from the website is in Enquiries. Tap Admit when the child joins.'),
 		staff('fees', 'Fees', 'How do I record a payment?', 'fee|fees|payment|paid|receipt|due|remind|reminder', 'Open the child. Choose "Payment received" or "Fee to be paid", write the amount and tap Add. Each payment has a receipt, and the list has a button to remind a family on WhatsApp.', { top: true }),
 		staff('accounts', 'Accounts', 'How do I write down an expense?', 'expense|accounts|spent|money|salary|month total', 'Choose the month and use "Add money spent". Fees received are added up by themselves.'),
@@ -151,7 +151,8 @@ window.SchoolAnswers = (function () {
 		staff('gallery', 'Gallery', 'How do I add photos to the website?', 'gallery|website photo|public photo', 'Tap Add Photo. Everyone can see the gallery, so use only photos that the parents agreed to.'),
 		staff('settings', 'Contact Details', 'How do I change the school\'s phone number?', 'contact|phone|whatsapp number|address|upi|school number', 'Write the phone, WhatsApp, address and UPI address here. The website and the parents\' app use them at once.'),
 		staff('staff', 'Staff Profiles', 'How do I add a teacher to the website?', 'staff profile|profile|teacher photo|teacher website', 'Tap Add Person. Ask each person before you publish their profile.'),
-		staff('people', 'People', 'How do I make a login for a teacher?', 'staff login|teacher login|role|principal login|new staff|login for teacher|login for staff', 'Use "Add a staff login". The password shows only once. To stop someone\'s access, choose the role "No access" and save.'),
+		staff('people', 'People', 'How do I make a login for a teacher?', 'staff login|teacher login|role|principal login|new staff|login for teacher|login for staff', 'Use "Add a staff login". Type a password, or leave it empty for an automatic one. The password shows only once. To stop someone\'s access, tap their name, choose the role "No access" and save.'),
+		staff('people', 'People', 'How do I delete a user?', 'delete user|delete login|remove user|remove login|delete person|remove teacher|delete staff|user delete', 'Tap the person, then Delete Login. They can no longer sign in, and what they wrote stays. Parents are under "Parents\' logins". To stop someone only for a while, choose the role "No access" instead.'),
 		staff('people', 'People', 'How do I make a backup?', 'backup|back up|download everything|copy of data', 'Tap Download a Backup once a week, and Download With Photos once a month. Keep the file private.'),
 		staff('openings', 'Job Openings', 'How do I add a job?', 'job|vacancy|opening|hire|hiring', 'Tap Add Job. It shows on the Careers page. What people send is under Job Applications.'),
 		staff('account', 'My Account', 'How do I change my password or get alerts?', 'password|my password|sign out|log out|alert|notification', 'My Account has your password, the alerts on this phone, and Sign Out.'),

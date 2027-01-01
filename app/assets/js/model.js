@@ -50,6 +50,9 @@ window.SchoolModel = (function () {
 			// Makes a login or a new password on the server (supabase/functions/make-login).
 			makeLogin: (values) => request('/functions/v1/make-login', { method: 'POST', body: JSON.stringify(values), headers: { 'Content-Type': 'application/json' } }),
 
+			// Deletes a login for good. The database allows it only for an admin, and never for their own.
+			deleteLogin: (id) => request('/rest/v1/rpc/delete_login', { method: 'POST', body: JSON.stringify({ login: id }), headers: { 'Content-Type': 'application/json' } }),
+
 			// Asks for a code on WhatsApp, or swaps the code for a pass to sign in with (supabase/functions/whatsapp-code).
 			whatsappCode: (values) => request('/functions/v1/whatsapp-code', { method: 'POST', body: JSON.stringify(values), headers: { 'Content-Type': 'application/json' } }),
 

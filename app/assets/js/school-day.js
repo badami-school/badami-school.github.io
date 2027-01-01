@@ -267,6 +267,15 @@ window.SchoolDay = function ({ el, box, heading, button, labelled, choices, buil
 
 	const appAddress = () => location.origin + location.pathname;
 
+	// The school can choose the password. It is readable while typing, because the school passes it on.
+	const PASSWORD_FIELD = { name: 'password', label: 'Password, at least 10 characters. Leave it empty for an automatic one.', max: 72, asTyped: true };
+	function chosenPassword(text) {
+		const password = text.trim();
+		if (password && password.length < 10) throw new Error('The password needs at least 10 characters.');
+		return password || undefined;
+	}
+	const passwordInput = () => el('input', { type: 'text', name: 'password', maxlength: '72', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false' });
+
 	// Shown once. The password cannot be read again, only replaced.
 	const newLogin = (name, phone, password) => box(el('h3', {}, `Login for ${name}`),
 		el('p', {}, 'Phone number: ', el('b', {}, phone), el('br'), 'Password: ', el('b', { class: 'password' }, password)),
@@ -281,12 +290,14 @@ window.SchoolDay = function ({ el, box, heading, button, labelled, choices, buil
 		const place = el('div');
 		const mine = SchoolModel.loginEmail(child.phone);
 		const exists = logins.some((login) => login.email === mine);
+		const typed = passwordInput();
 		place.append(
 			el('p', {}, button('Back to Students', back, 'button alt small')),
 			box(el('h3', {}, `Parents of ${child.full_name}`),
 				el('p', {}, exists ? 'They already have a login. A new password replaces the old one.' : `They will sign in with ${child.phone} and a password, and see only their own children.`),
+				labelled(PASSWORD_FIELD.label, typed),
 				button(exists ? 'Make a New Password' : 'Make a Login', async () => {
-					const { password } = await data.makeLogin({ email: mine, role: 'parent', full_name: child.parent_name, student_id: child.id, reset: exists });
+					const { password } = await data.makeLogin({ email: mine, role: 'parent', full_name: child.parent_name, student_id: child.id, reset: exists, password: chosenPassword(typed.value) });
 					const page = await parentLogin(child, back);
 					page.lastChild.before(password ? newLogin(child.parent_name, child.phone, password) : box(el('h3', {}, 'Added to their login'),
 						el('p', {}, `${child.phone} already has a login, such as for a brother or sister. It now shows ${child.full_name} too. The password did not change.`)));
@@ -302,5 +313,5 @@ window.SchoolDay = function ({ el, box, heading, button, labelled, choices, buil
 		return place;
 	}
 
-	return { updates, messages, reports, visitors, accounts, parentLogin, newLogin, whatsappLink, deletedMoney };
+	return { updates, messages, reports, visitors, accounts, parentLogin, newLogin, PASSWORD_FIELD, chosenPassword, passwordInput, whatsappLink, deletedMoney };
 };

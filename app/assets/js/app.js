@@ -87,6 +87,7 @@
 			if (field.type !== 'select') input.value = value;
 			if (field.max) input.maxLength = field.max;
 			if (field.required) input.required = true;
+			if (field.asTyped) Object.assign(input, { autocomplete: 'off', autocapitalize: 'none', spellcheck: false });
 			if (field.min !== undefined) input.min = field.min;
 			inputs[field.name] = () => {
 				if (field.type === 'number') return Number(input.value);
@@ -914,34 +915,84 @@
 	}
 
 	async function people() {
-		const [everyone, log] = await Promise.all([data.list('profiles', '&order=created_at'), data.list('backup_log', '&order=id.desc&limit=1')]);
-		const profiles = everyone.filter((record) => record.role !== 'parent');
+		const log = await data.list('backup_log', '&order=id.desc&limit=1');
 		const made = el('div');
-		async function makeLogin(phone, fullName, role, reset = false) {
+		const team = el('div');
+		const parents = el('div');
+
+		async function makeLogin(phone, fullName, role, typed, reset = false) {
 			if (phone.replace(/\D/g, '').length < 10) throw new Error('Write the whole phone number.');
-			const { password } = await data.makeLogin({ email: SchoolModel.loginEmail(phone), role, full_name: fullName, reset });
+			const { password } = await data.makeLogin({ email: SchoolModel.loginEmail(phone), role, full_name: fullName, reset, password: schoolDay.chosenPassword(typed) });
 			made.replaceChildren(schoolDay.newLogin(fullName, phone, password));
 			made.scrollIntoView({ block: 'center' });
+			await showLogins();
 		}
+
+		const deleteButton = (record) => button('Delete Login', async () => {
+			const login = [record.full_name && SchoolModel.loginName(record.email), ROLE_NAMES[record.role] || (record.role ? 'Parent' : 'No access')].filter(Boolean).join(', ');
+			if (!confirmed(`Delete the login of ${nameOf(record)} (${login}) for good? They can no longer sign in. What they wrote in the app stays.`)) return;
+			await data.deleteLogin(record.id);
+			made.replaceChildren(); // It may show the password of this login.
+			await showLogins();
+			say('Login deleted.');
+		}, 'button danger small');
+
+		const nameOf = (record) => record.full_name || SchoolModel.loginName(record.email);
+
+		// One line for each person. A tap opens it, and closes the one that was open.
+		const row = (record, tags, about, ...controls) => el('details', { class: 'person', name: 'person' },
+			el('summary', {}, el('span', { class: 'person-name' }, el('b', {}, nameOf(record)), ...tags), el('span', { class: 'hint' }, about)),
+			...controls);
+
+		function teamRow(record) {
+			const login = SchoolModel.loginName(record.email);
+			const isMe = record.id === profile.id;
+			const name = el('input', { type: 'text', value: record.full_name, maxlength: '100' });
+			const newPassword = schoolDay.passwordInput();
+			const role = choices([['', 'No access'], ...Object.entries(ROLE_NAMES)], record.role || '');
+			return row(record, [
+				el('span', { class: record.role ? 'tag' : 'tag waiting' }, ROLE_NAMES[record.role] || 'No access'),
+				isMe ? el('span', { class: 'tag' }, 'You') : null
+			].filter(Boolean), record.full_name ? login : 'No name yet',
+			el('div', { class: 'controls' }, labelled('Name', name), labelled('Role', role)),
+			el('div', { class: 'controls' }, button('Save', async () => {
+				await data.change('profiles', 'id', record.id, { full_name: name.value.trim(), role: role.value || null });
+				await showLogins();
+				say('Saved.');
+			}, 'button primary small')),
+			record.role && !isMe && login !== record.email ? el('div', { class: 'controls' }, labelled(schoolDay.PASSWORD_FIELD.label, newPassword),
+				button('New Password', async () => makeLogin(login, record.full_name, record.role, newPassword.value, true), 'button alt small')) : null,
+			isMe ? null : el('div', { class: 'controls' }, deleteButton(record)),
+			isMe ? el('p', { class: 'hint' }, 'This is your own login, so it cannot be deleted here. Your password is under My Account.') : null);
+		}
+
+		async function showLogins() {
+			const [everyone, links, children] = await Promise.all([data.list('profiles', '&order=created_at'), data.list('guardians'), data.list('students')]);
+			const rank = (record) => RANKS[record.role] || 0;
+			const staff = everyone.filter((record) => record.role !== 'parent').sort((a, b) => rank(b) - rank(a));
+			const families = everyone.filter((record) => record.role === 'parent');
+			team.replaceChildren(box(el('h3', {}, 'Staff logins'), el('p', { class: 'hint' }, 'Tap a person to change the name or role, make a new password, or delete the login.'), ...staff.map(teamRow)));
+			const childrenOf = (record) => children.filter((child) => links.some((link) => link.profile_id === record.id && link.student_id === child.id)).map((child) => child.full_name);
+			const wasOpen = Boolean(parents.querySelector('.all-parents')?.open);
+			parents.replaceChildren(...(families.length ? [box(el('h3', {}, 'Parents\' logins'),
+				el('p', { class: 'hint' }, 'New logins and passwords for parents are on the Students page.'),
+				el('details', { class: 'all-parents', open: wasOpen }, el('summary', {}, `Show all (${families.length})`), ...families.map((record) => row(record, [],
+					[record.full_name && SchoolModel.loginName(record.email), childrenOf(record).length ? `Sees ${childrenOf(record).join(', ')}` : 'Sees no child'].filter(Boolean).join(' · '),
+					el('div', { class: 'controls' }, deleteButton(record))))))] : []));
+		}
+
+		await showLogins();
 		return [
-			heading('People', 'Staff who can sign in. Logins for parents are on the Students page.'),
+			heading('People', 'Everyone who can sign in to the app.'),
 			made,
-			box(...profiles.map((record) => {
-				const name = el('input', { type: 'text', value: record.full_name, maxlength: '100' });
-				const role = choices([['', 'No access'], ...Object.entries(ROLE_NAMES)], record.role || '');
-				return el('article', { class: 'record' }, el('h4', {}, SchoolModel.loginName(record.email)),
-					el('div', { class: 'controls' }, labelled('Name', name), labelled('Role', role), button('Save', async () => {
-						await data.change('profiles', 'id', record.id, { full_name: name.value.trim(), role: role.value || null });
-						say('Saved.');
-					}, 'button primary small'),
-					record.role && record.id !== profile.id && SchoolModel.loginName(record.email) !== record.email
-						? button('New Password', async () => makeLogin(SchoolModel.loginName(record.email), record.full_name, record.role, true)) : null));
-			})),
+			team,
 			box(el('h3', {}, 'Add a staff login'), buildForm([
 				{ name: 'full_name', label: 'Name', max: 100, required: true },
 				{ name: 'phone', label: 'Phone number', type: 'tel', max: 20, required: true },
-				{ name: 'role', label: 'Role', type: 'select', start: 'staff', options: Object.entries(ROLE_NAMES) }
-			], {}, 'Make a Login', async (values) => makeLogin(values.phone, values.full_name, values.role))),
+				{ name: 'role', label: 'Role', type: 'select', start: 'staff', options: Object.entries(ROLE_NAMES) },
+				schoolDay.PASSWORD_FIELD
+			], {}, 'Make a Login', async (values) => makeLogin(values.phone, values.full_name, values.role, values.password))),
+			parents,
 			box(el('h3', {}, 'Backup'), el('p', {}, 'The database keeps no backups of its own. Download one every week, and one with photos every month. The file has private details of children and families, so keep it somewhere safe.'),
 				log[0] ? el('p', {}, `Last backup: ${SchoolLanguage.time(log[0].made_at)}`) : null,
 				button('Download a Backup', async () => backUp(false)), ' ', button('Download With Photos', async () => backUp(true))),
