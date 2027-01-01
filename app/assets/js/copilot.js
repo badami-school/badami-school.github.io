@@ -1,10 +1,10 @@
 // AI Co-Pilot: calls Gemini with a key the user types in. The site has no server to hold
 // a key, so none may be written in this repository: anyone who opens the page could read it.
-window.startCoPilot = function () {
+window.startCoPilot = function (person) {
 	const MODEL = 'gemini-3.8-flash';
 	const URL = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`;
 	const TIMEOUT_MS = 30000;
-	const KEY_NAME = 'gemini-api-key';
+	const KEY_NAME = `gemini-api-key-${person}`; // Another person who signs in on this device does not get it.
 
 	const byId = (id) => document.getElementById(id);
 	const keyInput = byId('ai-key');
@@ -12,9 +12,52 @@ window.startCoPilot = function () {
 	const output = byId('ai-output');
 	const buttons = ['btn-neg', 'btn-int', 'btn-leg'].map(byId);
 
-	// sessionStorage is cleared when the tab closes.
-	keyInput.value = sessionStorage.getItem(KEY_NAME) || '';
-	keyInput.addEventListener('input', () => sessionStorage.setItem(KEY_NAME, keyInput.value.trim()));
+	const keyState = byId('ai-key-state');
+	const saveButton = byId('ai-key-save');
+	const removeButton = byId('ai-key-remove');
+
+	// The key stays on this device only. It is never sent to the school's database.
+	function savedKey() {
+		try { return localStorage.getItem(KEY_NAME) || ''; } catch { return ''; } // Storage can be turned off.
+	}
+
+	function showKeyState(problem = '') {
+		const saved = savedKey();
+		const typed = keyInput.value.trim();
+		removeButton.hidden = !saved;
+		saveButton.hidden = Boolean(saved) && typed === saved;
+		if (problem) keyState.textContent = problem;
+		else if (saved && typed === saved) keyState.textContent = `✓ Your key is saved on this device. It ends in ${saved.slice(-4)}.`;
+		else if (typed) keyState.textContent = 'Not saved yet. Tap Save Key.';
+		else keyState.textContent = saved ? 'The box is empty, but your old key is still saved.' : 'No key is saved yet.';
+	}
+
+	keyInput.value = savedKey();
+	showKeyState();
+	keyInput.addEventListener('input', () => showKeyState());
+
+	saveButton.addEventListener('click', () => {
+		const key = keyInput.value.trim();
+		if (!key) {
+			showKeyState('Paste your key in the box first.');
+			keyInput.focus();
+			return;
+		}
+		try {
+			localStorage.setItem(KEY_NAME, key);
+		} catch {
+			showKeyState('This browser does not allow saving. The key works until you leave this page.');
+			return;
+		}
+		keyInput.value = key;
+		showKeyState();
+	});
+
+	removeButton.addEventListener('click', () => {
+		localStorage.removeItem(KEY_NAME);
+		keyInput.value = '';
+		showKeyState('The key is removed from this device.');
+	});
 
 	function errorForStatus(status) {
 		if (status === 400 || status === 401 || status === 403) return 'Google did not accept the request. Check that the API key is correct.';

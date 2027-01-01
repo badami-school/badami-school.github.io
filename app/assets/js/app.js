@@ -686,7 +686,7 @@
 
 	async function coPilot() {
 		// The screen has to be on the page before the script looks for its buttons.
-		setTimeout(() => window.startCoPilot());
+		setTimeout(() => window.startCoPilot(profile.id));
 		return [heading('AI Co-Pilot', 'Drafts vendor messages, interview questions and answers to legal questions.'), document.getElementById('co-pilot').content.cloneNode(true)];
 	}
 
