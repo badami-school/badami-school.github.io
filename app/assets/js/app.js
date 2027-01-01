@@ -154,7 +154,8 @@
 				tile('#checklist', `${done} of ${checklist.length}`, 'checklist items done')),
 			box(el('h3', {}, 'Next on the checklist'), ...(next.length
 				? next.map((item) => el('p', {}, el('b', {}, item.title), ` (${item.status})`))
-				: [el('p', {}, 'Everything on the checklist is done.')]))
+				: [el('p', {}, 'Everything on the checklist is done.')])),
+			downloadBox()
 		];
 	}
 
@@ -1010,11 +1011,25 @@
 
 	const websiteLink = () => el('p', {}, el('a', { class: 'website-link', href: '../index.html' }, t('Go to the school website')));
 
+	// The Android app (android/) shows these same pages. Only an Android phone can use the file, and inside the app
+	// there is nothing to download. Other apps, such as WhatsApp, can open this page too, so the name has to match.
+	const isInsideApp = () => window.matchMedia('(display-mode: standalone)').matches || document.referrer.startsWith('android-app://io.github.elitepreschool.app');
+
+	function downloadBox() {
+		if (!/Android/.test(navigator.userAgent) || isInsideApp()) return null;
+		return box(el('h3', {}, t('The app for this phone')),
+			el('p', {}, el('a', { class: 'button small', href: 'elite-pre-school.apk', download: 'elite-pre-school.apk' }, t('Download the App'))),
+			el('ol', {},
+				el('li', {}, t('Tap the button. If the phone asks, choose to download.')),
+				el('li', {}, t('Open the downloaded file and tap Install.')),
+				el('li', {}, t('The phone may ask you to allow apps from this browser, because this app comes from the school and not from the Play Store.'))));
+	}
+
 	async function account() {
 		return [heading(t('My Account'), SchoolModel.loginName(profile.email)), await family.alertsSetting(), box(passwordForm()), button(t('Sign Out'), signOut, 'button alt'), websiteLink(), legalLinks(), el('p', { class: 'hint version' }, `${t('Version')} ${window.SCHOOL_VERSION}`)];
 	}
 
-	const tools = { el, box, heading, button, labelled, choices, buildForm, say, confirmed, today, fitPhoto, photoName, saveOnce, getData: () => data, getRank: () => RANKS[profile.role] };
+	const tools = { downloadBox, el, box, heading, button, labelled, choices, buildForm, say, confirmed, today, fitPhoto, photoName, saveOnce, getData: () => data, getRank: () => RANKS[profile.role] };
 	const family = window.SchoolFamily(tools);
 	const schoolDay = window.SchoolDay({ ...tools, family });
 
@@ -1140,7 +1155,7 @@
 				say('If this email has an account, a link to set a new password is on its way.');
 			}, 'button alt small')),
 			window.SCHOOL_WHATSAPP_CODES ? codeButton : ''),
-			el('p', {}, t('No login yet? Ask the school for one.')), legalLinks(t('When you sign in, you agree to the terms of use.'))));
+			el('p', {}, t('No login yet? Ask the school for one.')), downloadBox() || '', legalLinks(t('When you sign in, you agree to the terms of use.'))));
 	}
 
 	// The parent types the code that came on WhatsApp.

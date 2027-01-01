@@ -1,7 +1,7 @@
 // Moves a page that is still open to the newest version, so that nobody has to close or refresh anything.
 // build.js writes the version here and in version.txt. When the two differ, something else was published:
 // a newer version, or an older one that was put back.
-window.SCHOOL_VERSION = '1.2.2';
+window.SCHOOL_VERSION = '1.3.0';
 
 window.SchoolUpdate = (function () {
 	const PAUSE = 5 * 60 * 1000;

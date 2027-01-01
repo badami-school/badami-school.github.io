@@ -1,6 +1,6 @@
 // What a parent sees after signing in, and the cards that parents and staff both see. The database's
 // access rules decide which children a parent can reach, so these screens only ask for "the students".
-window.SchoolFamily = function ({ el, box, heading, button, labelled, choices, buildForm, say, today, getData, getRank }) {
+window.SchoolFamily = function ({ el, box, heading, button, labelled, choices, buildForm, say, today, downloadBox, getData, getRank }) {
 	const { t, date, time, clock } = window.SchoolLanguage;
 
 	const UPDATE_KINDS = { day: 'In class', homework: 'To do at home', plan: 'This week\'s plan', meal: 'Food', news: 'News' };
@@ -192,7 +192,8 @@ window.SchoolFamily = function ({ el, box, heading, button, labelled, choices, b
 			events.length ? box(el('h3', {}, t('Coming up')), ...events.map(eventLine)) : null,
 			box(el('h3', {}, t('From the classroom')), ...(updates.length
 				? updates.map((update) => updateCard(update, update.student_id ? t('Only for your child') : null))
-				: [el('p', {}, t('Nothing yet. Updates from the teacher appear here.'))]))
+				: [el('p', {}, t('Nothing yet. Updates from the teacher appear here.'))])),
+			downloadBox()
 		];
 	});
 
