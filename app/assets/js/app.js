@@ -881,7 +881,7 @@
 		const lastPhotos = daysSince(log.find((row) => row.with_photos));
 		if (last < 7 && lastPhotos < 31) return null;
 		const text = last < 7 ? 'The photos have not been in a backup for a month.' : last === Infinity ? 'No backup has been made yet.' : `The last backup was ${last} days ago.`;
-		return box(el('h3', {}, 'Time for a backup'), el('p', {}, `${text} If the database is lost, a backup is the only way to get everything back.`), el('a', { class: 'button primary small', href: '#people' }, 'Go to Backup'));
+		return box(el('h3', {}, 'Time for a backup'), el('p', {}, `${text} If the database is lost, a backup is the only way to get everything back.`), el('a', { class: 'button primary small', href: '#people/backup' }, 'Go to Backup'));
 	}
 
 	async function backUp(withPhotos) {
@@ -994,7 +994,7 @@
 				schoolDay.PASSWORD_FIELD
 			], {}, 'Make a Login', async (values) => makeLogin(values.phone, values.full_name, values.role, values.password))),
 			parents,
-			box(el('h3', {}, 'Backup'), el('p', {}, 'The database keeps no backups of its own. Download one every week, and one with photos every month. The file has private details of children and families, so keep it somewhere safe.'),
+			el('section', { class: 'box', id: 'backup' }, el('h3', {}, 'Backup'), el('p', {}, 'The database keeps no backups of its own. Download one every week, and one with photos every month. The file has private details of children and families, so keep it somewhere safe.'),
 				log[0] ? el('p', {}, `Last backup: ${SchoolLanguage.time(log[0].made_at)}`) : null,
 				button('Download a Backup', async () => backUp(false)), ' ', button('Download With Photos', async () => backUp(true))),
 			box(el('h3', {}, 'What each role can do'), el('ul', {},
@@ -1227,7 +1227,8 @@
 	async function showScreen() {
 		if (!profile?.role) return;
 		const allowed = profile.role === 'parent' ? PARENT_SCREENS : SCREENS.filter((screen) => RANKS[profile.role] >= screen.rank);
-		const screen = allowed.find(({ id }) => `#${id}` === location.hash) || allowed[0];
+		const [wanted, part] = location.hash.slice(1).split('/'); // #people/backup is the box "backup" on the screen People.
+		const screen = allowed.find(({ id }) => id === wanted) || allowed[0];
 		showMenu(allowed, screen);
 		SchoolAnswers.showFor(profile.role === 'parent' ? 'parent' : 'staff', allowed.map(({ id }) => id));
 
@@ -1240,7 +1241,9 @@
 		} catch (error) {
 			content = [heading(t(screen.title)), box(el('p', {}, error.message), button(t('Try Again'), showScreen))];
 		}
-		if (turn === latest) view.replaceChildren(...content.filter(Boolean));
+		if (turn !== latest) return;
+		view.replaceChildren(...content.filter(Boolean));
+		if (part) document.getElementById(part)?.scrollIntoView();
 	}
 
 	async function start() {
