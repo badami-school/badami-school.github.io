@@ -43,11 +43,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           if [ -z "$KEY" ]; then echo '::notice::Automatic publishing is not switched on yet: the secret CODE_READ_KEY is missing.'; exit 0; fi
-          export GIT_TERMINAL_PROMPT=0
-          answer=$(git -c "http.extraheader=Authorization: Basic $(printf 'x-access-token:%s' "$KEY" | base64 -w0)" ls-remote "https://github.com/$CODE.git" refs/heads/main 2> /dev/null || true)
-          change=${answer%%[[:space:]]*}
-          if [ -z "$change" ]; then
-            status=$(curl --silent --output /dev/null --write-out '%{http_code}' --header "Authorization: Bearer $KEY" "https://api.github.com/repos/$CODE/commits/main" || true)
+          answer=$(curl --silent --max-time 30 --write-out '\n%{http_code}' --header "Authorization: Bearer $KEY" --header 'Accept: application/vnd.github.sha' "https://api.github.com/repos/$CODE/commits/main" || true)
+          status=${answer##*$'\n'}
+          change=${answer%%$'\n'*}
+          if ! [[ $status = 200 && $change =~ ^[0-9a-f]{40}$ ]]; then
             case $status in
               401) why='GitHub does not know this key. It was copied wrongly, or it was deleted or has run out.' ;;
               403|404) why='The key works, but it may not read the code. It needs the code repository under "Only select repositories", and Contents: Read-only.' ;;
