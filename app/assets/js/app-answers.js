@@ -157,7 +157,7 @@ window.SchoolAnswers = (function () {
 		staff('openings', 'Job Openings', 'How do I add a job?', 'job|vacancy|opening|hire|hiring', 'Tap Add Job. It shows on the Careers page. What people send is under Job Applications.'),
 		staff('account', 'My Account', 'How do I change my password or get alerts?', 'password|my password|sign out|log out|alert|notification', 'My Account has your password, the alerts on this phone, and Sign Out.'),
 		staff('checklist', 'Checklist', 'What is left before the school opens?', 'checklist|to do|task|left|license|registration|legal', 'The Checklist has the steps and how far each one is. The Documents page has the details.'),
-		staff('co-pilot', 'AI Co-Pilot', 'Can an AI write something for me?', 'ai|co pilot|copilot|gemini|draft|vendor|interview', 'The AI Co-Pilot drafts vendor messages and interview questions, and answers legal questions. It needs your own free key. Never type names of families into it.')
+		staff('co-pilot', 'AI Co-Pilot', 'Can an AI write something for me?', 'ai|co pilot|copilot|gemini|draft|vendor|interview', 'The AI Co-Pilot drafts vendor messages and interview questions, and answers legal questions. It needs your own free key: paste it there once and tap Save Key. Never type names of families into it.')
 	];
 
 	const UNKNOWN = {
