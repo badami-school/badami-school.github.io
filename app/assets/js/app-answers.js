@@ -2,6 +2,12 @@
 // There is one list for the sign-in page, one for parents and one for staff. Staff screens are in English, so their
 // answers are too. This file is public: write how the app works, and never names, figures or plans.
 window.SchoolAnswers = (function () {
+	// On the sign-in page and for parents and staff alike.
+	const INSTALL = {
+		ask: ['How do I install the app?', 'ಆ್ಯಪ್ ಇನ್‌ಸ್ಟಾಲ್ ಮಾಡುವುದು ಹೇಗೆ?'],
+		words: 'install|apk|play store|download app|download the app|android app|ಇನ್ಸ್ಟಾಲ್|ಆ್ಯಪ್ ಡೌನ್ಲೋಡ್|ಪ್ಲೇ ಸ್ಟೋರ್',
+		say: ['On an Android phone, tap "Download the App". It is on the sign-in page, and at the bottom of the first page after you sign in. Then open the file and tap Install. On an iPhone, open this page in Safari, tap Share, then Add to Home Screen.', 'ಆಂಡ್ರಾಯ್ಡ್ ಫೋನ್‌ನಲ್ಲಿ "ಆ್ಯಪ್ ಡೌನ್‌ಲೋಡ್ ಮಾಡಿ" ಒತ್ತಿ. ಅದು ಸೈನ್ ಇನ್ ಪುಟದಲ್ಲಿ ಮತ್ತು ಸೈನ್ ಇನ್ ಆದ ಮೇಲೆ ಮೊದಲ ಪುಟದ ಕೊನೆಯಲ್ಲಿದೆ. ನಂತರ ಫೈಲ್ ತೆರೆದು Install ಒತ್ತಿ. ಐಫೋನ್‌ನಲ್ಲಿ ಈ ಪುಟವನ್ನು Safari ಯಲ್ಲಿ ತೆರೆದು Share, ನಂತರ Add to Home Screen ಒತ್ತಿ.']
+	};
 	const SIGN_IN = [
 		{
 			top: true,
@@ -35,7 +41,8 @@ window.SchoolAnswers = (function () {
 			ask: ['Can I stay signed in?', 'ಯಾವಾಗಲೂ ಸೈನ್ ಇನ್ ಆಗಿಯೇ ಇರಬಹುದೇ?'],
 			words: 'stay signed|keep me|every time|again and again|remember|shared phone|ಪ್ರತಿ ಸಲ|ಪ್ರತಿ ಬಾರಿ',
 			say: ['Yes. Tick "Keep me signed in" before you sign in. Do not tick it on a phone that others use too.', 'ಹೌದು. ಸೈನ್ ಇನ್ ಆಗುವ ಮೊದಲು "ಈ ಫೋನ್‌ನಲ್ಲಿ ಸೈನ್ ಇನ್ ಆಗಿಯೇ ಇರಲಿ" ಎಂಬುದನ್ನು ಆಯ್ಕೆ ಮಾಡಿ. ಬೇರೆಯವರೂ ಬಳಸುವ ಫೋನ್‌ನಲ್ಲಿ ಮಾಡಬೇಡಿ.']
-		}
+		},
+		INSTALL
 	];
 
 	const PARENT = [
@@ -127,7 +134,8 @@ window.SchoolAnswers = (function () {
 			ask: ['How do I change the language?', 'ಭಾಷೆ ಬದಲಿಸುವುದು ಹೇಗೆ?'],
 			words: 'language|kannada|english|ಭಾಷೆ|ಕನ್ನಡ|ಇಂಗ್ಲಿಷ್',
 			say: ['Tap "ಕನ್ನಡ" or "English" at the top of the app.', 'ಆ್ಯಪ್‌ನ ಮೇಲ್ಭಾಗದಲ್ಲಿರುವ "English" ಅಥವಾ "ಕನ್ನಡ" ಒತ್ತಿ.']
-		}
+		},
+		INSTALL
 	];
 
 	// The same text for both languages, because the staff screens have only one.
@@ -157,7 +165,8 @@ window.SchoolAnswers = (function () {
 		staff('openings', 'Job Openings', 'How do I add a job?', 'job|vacancy|opening|hire|hiring', 'Tap Add Job. It shows on the Careers page. What people send is under Job Applications.'),
 		staff('account', 'My Account', 'How do I change my password or get alerts?', 'password|my password|sign out|log out|alert|notification', 'My Account has your password, the alerts on this phone, and Sign Out.'),
 		staff('checklist', 'Checklist', 'What is left before the school opens?', 'checklist|to do|task|left|license|registration|legal', 'The Checklist has the steps and how far each one is. The Documents page has the details.'),
-		staff('co-pilot', 'AI Co-Pilot', 'Can an AI write something for me?', 'ai|co pilot|copilot|gemini|draft|vendor|interview', 'The AI Co-Pilot drafts vendor messages and interview questions, and answers legal questions. It needs your own free key: paste it there once and tap Save Key. Never type names of families into it.')
+		staff('co-pilot', 'AI Co-Pilot', 'Can an AI write something for me?', 'ai|co pilot|copilot|gemini|draft|vendor|interview', 'The AI Co-Pilot drafts vendor messages and interview questions, and answers legal questions. It needs your own free key: paste it there once and tap Save Key. Never type names of families into it.'),
+		{ ...INSTALL, ask: only(INSTALL.ask[0]), say: only(INSTALL.say[0]) }
 	];
 
 	const UNKNOWN = {

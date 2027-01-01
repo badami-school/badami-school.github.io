@@ -144,6 +144,11 @@ window.SchoolLanguage = (function () {
 		'Change': 'ಬದಲಿಸಿ',
 		'Choose one, or write a few words.': 'ಒಂದನ್ನು ಆರಿಸಿ ಅಥವಾ ಕೆಲವು ಪದ ಬರೆಯಿರಿ.',
 		'When you sign in, you agree to the terms of use.': 'ಸೈನ್ ಇನ್ ಆದಾಗ ನೀವು ಬಳಕೆಯ ನಿಯಮಗಳನ್ನು ಒಪ್ಪುತ್ತೀರಿ.',
+		'The app for this phone': 'ಈ ಫೋನ್‌ಗಾಗಿ ಆ್ಯಪ್',
+		'Download the App': 'ಆ್ಯಪ್ ಡೌನ್‌ಲೋಡ್ ಮಾಡಿ',
+		'Tap the button. If the phone asks, choose to download.': 'ಬಟನ್ ಒತ್ತಿ. ಫೋನ್ ಕೇಳಿದರೆ, ಡೌನ್‌ಲೋಡ್ ಆಯ್ಕೆ ಮಾಡಿ.',
+		'Open the downloaded file and tap Install.': 'ಡೌನ್‌ಲೋಡ್ ಆದ ಫೈಲ್ ತೆರೆದು Install ಒತ್ತಿ.',
+		'The phone may ask you to allow apps from this browser, because this app comes from the school and not from the Play Store.': 'ಈ ಬ್ರೌಸರ್‌ನಿಂದ ಆ್ಯಪ್‌ಗಳಿಗೆ ಅನುಮತಿ ಕೊಡಲು ಫೋನ್ ಕೇಳಬಹುದು, ಏಕೆಂದರೆ ಈ ಆ್ಯಪ್ ಬರುವುದು ಶಾಲೆಯಿಂದ, Play Store ನಿಂದ ಅಲ್ಲ.',
 		'Go to the school website': 'ಶಾಲೆಯ ವೆಬ್‌ಸೈಟ್‌ಗೆ ಹೋಗಿ',
 		'Terms of Use': 'ಬಳಕೆಯ ನಿಯಮಗಳು',
 		'Privacy': 'ಗೌಪ್ಯತೆ'

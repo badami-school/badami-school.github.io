@@ -1,0 +1,10 @@
+[
+	{
+		"relation": ["delegate_permission/common.handle_all_urls"],
+		"target": {
+			"namespace": "android_app",
+			"package_name": "io.github.elitepreschool.app",
+			"sha256_cert_fingerprints": ["76:89:9D:B0:6C:50:21:83:1F:6A:70:12:AF:3D:2C:2E:B2:01:A3:D1:8A:8F:9B:6F:97:75:BE:29:BF:DB:87:E3"]
+		}
+	}
+]
