@@ -47,7 +47,8 @@ jobs:
             echo "::error::There is no version $VERSION. These exist: 0.9.0$known"
             exit 1
           fi
-          mine=(':!.github' ':!README.md' ':!SECURITY.md')
+          # CNAME is the web address. An older version must not take the domain away.
+          mine=(':!.github' ':!README.md' ':!SECURITY.md' ':!CNAME')
           git rm -r --quiet -- . "${mine[@]}"
           git checkout "$commit" -- . "${mine[@]}"
           if git diff --cached --quiet; then

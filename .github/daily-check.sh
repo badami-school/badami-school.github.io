@@ -1,5 +1,5 @@
 #!/bin/bash
-# Checks that the school's database is awake and answers. Prints what failed and exits with 1.
+# Checks that the school's website and database answer. Prints what failed and exits with 1.
 # It uses only the public address and key, the same ones every visitor's browser gets, because this
 # repository and its logs are public. Never read or print private records here.
 cd "$(dirname "$0")/.." || exit 1
@@ -25,5 +25,11 @@ if ! get '/auth/v1/health' > /dev/null; then
 	echo '- The sign-in service did not answer.'
 	failed=1
 fi
-[ "$failed" = 0 ] && echo 'The database and the sign-in service answer.'
+# The address of the website is an own domain when there is a CNAME. This also fails when the domain or its certificate runs out.
+site=$(cat CNAME 2> /dev/null || echo "${GITHUB_REPOSITORY#*/}")
+if [ -n "$site" ] && ! curl --fail --silent --show-error --max-time 30 --retry 4 --retry-delay "${RETRY_DELAY:-30}" --retry-all-errors "https://$site/version.txt" > /dev/null; then
+	echo "- The website https://$site did not answer. If it has its own domain, check that the domain is paid for."
+	failed=1
+fi
+[ "$failed" = 0 ] && echo 'The website, the database and the sign-in service answer.'
 exit "$failed"

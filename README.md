@@ -15,6 +15,7 @@ These files are made by a build in a private repository. Change them there, not 
 | `.github/workflows/daily-check.yml` | Checks the database every morning, and opens an issue when something is wrong |
 | `.github/workflows/check-files.yml` | Looks for missing files and secret keys in every pull request |
 | `.github/workflows/publish.yml` | Tests, numbers and publishes the newest change from the private repository |
+| `.github/check-address.sh` | Stops the publishing when an own domain does not lead here yet |
 | `.github/workflows/go-back.yml` | Puts an older version back online |
 | `README.md`, `SECURITY.md`, `.nojekyll` | About this repository |
 

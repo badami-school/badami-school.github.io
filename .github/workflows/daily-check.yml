@@ -1,4 +1,4 @@
-# Checks the school's database every morning, which also keeps the free database from pausing.
+# Checks the school's website and database every morning, which also keeps the free database from pausing.
 # When it fails, it opens an issue for the owner, and GitHub emails them. It closes the issue when all is well again.
 name: Daily database check
 
