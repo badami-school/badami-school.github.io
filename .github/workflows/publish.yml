@@ -2,7 +2,8 @@
 # the website and the app with the next version number, puts them online here, and checks that they arrived.
 # When anything fails, nothing is published and the owner gets an issue, which GitHub sends as an email.
 #
-# Claude starts it after merging. The timer is for when nobody does, and GitHub runs timers only when it has room.
+# The code repository starts it after every merge, when its key for that is there, or Claude does. The timer is for
+# when nobody does, and GitHub runs timers only when it has room.
 #
 # It runs here and not in the private repository, because GitHub's runners are free for a public one.
 # It needs one secret, CODE_READ_KEY: a key that can only read the code. Without it, nothing happens.
@@ -122,6 +123,7 @@ jobs:
           cd site
           if [ -z "$(git status --porcelain)" ]; then echo 'The pages are the same, so there is no new version.'; exit 0; fi
           .github/check-files.sh
+          .github/check-address.sh
           echo "version=$(cat version.txt)" >> "$GITHUB_OUTPUT"
           tar -cf "$RUNNER_TEMP/site.tar" --exclude=./.git --exclude=./.github --exclude=./.nojekyll --exclude=./README.md --exclude=./SECURITY.md .
       - if: steps.build.outputs.version
@@ -171,8 +173,11 @@ jobs:
       - name: Check that it arrived
         if: env.VERSION
         run: |
+          host=$(cat CNAME 2> /dev/null || echo "${GITHUB_REPOSITORY#*/}")
           for try in $(seq 40); do
-            online=$(curl --silent --max-time 10 "https://${GITHUB_REPOSITORY#*/}/version.txt?$RANDOM" || true)
+            online=$(curl --silent --max-time 10 "https://$host/version.txt?$RANDOM" || true)
+            # A new domain has no certificate for the first hour or so.
+            if [ "$online" != "$VERSION" ] && [ -f CNAME ]; then online=$(curl --silent --max-time 10 "http://$host/version.txt?$RANDOM" || true); fi
             if [ "$online" = "$VERSION" ]; then echo "::notice::Version $VERSION is online."; exit 0; fi
             sleep 15
           done
